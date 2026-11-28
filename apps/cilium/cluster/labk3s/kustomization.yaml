@@ -1,0 +1,13 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Not ../../base: labk3s runs Cilium as the CNI only (helm-values.yaml says
+# why), so it has its own values. Keep the chart version in step with base.
+helmCharts:
+  - name: cilium
+    repo: https://helm.cilium.io/
+    version: 1.20.5
+    releaseName: cilium
+    namespace: kube-system
+    includeCRDs: true
+    valuesFile: helm-values.yaml

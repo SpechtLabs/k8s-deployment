@@ -1,0 +1,91 @@
+# labk3s: Cilium as the CNI, nothing more. It replaces k3s's flannel
+# (flannel-backend: none in SpechtLabs/homelab modules/k3s-server); k3s's own
+# kube-proxy stays.
+#
+# No Envoy and no L7 proxy. The Pi 4 workers' kernel (rpi-v8) has a 39-bit
+# virtual address space and cilium-envoy's tcmalloc needs 48 bits, so Envoy
+# dies at start (cilium/cilium#23640, cilium/proxy#1027). Without it there are
+# no L7 or DNS-aware policies, no Cilium Ingress or Gateway API.
+
+rollOutCiliumPods: true
+priorityClassName: system-node-critical
+
+kubeProxyReplacement: "false"
+l7Proxy: false
+envoy:
+  enabled: false
+
+# k3s's controller-manager hands each node its podCIDR (10.42.x.0/24), as it
+# did for flannel; Cilium uses those.
+ipam:
+  mode: kubernetes
+
+# VXLAN between the nodes' tailnet addresses (node-ip = tailnet IPv4), on
+# tailscale0 like flannel was. udp 8472, the port the tailnet grant between
+# tag:k3s-node already allows. tailscale0's MTU is 1280; Cilium subtracts the
+# VXLAN overhead, so pods get 1230, as under flannel.
+routingMode: tunnel
+tunnelProtocol: vxlan
+MTU: 1280
+
+# k3s's containerd reads CNI configs and plugins from its own paths, not
+# /etc/cni/net.d and /opt/cni/bin.
+cni:
+  binPath: /var/lib/rancher/k3s/data/cni
+  confPath: /var/lib/rancher/k3s/agent/etc/cni/net.d
+  resources:
+    requests:
+      cpu: 50m
+      memory: 10Mi
+    limits:
+      cpu: null
+      memory: 256Mi
+
+# Hubble in the agent only, for `hubble observe` inside a cilium pod while
+# debugging, over its unix socket. No TCP listener, so no relay (it would need
+# tcp:4244 between the nodes), no UI, and no TLS certificates for Helm to
+# regenerate on every Argo CD render.
+hubble:
+  enabled: true
+  listenAddress: ""
+  tls:
+    enabled: false
+  relay:
+    enabled: false
+  ui:
+    enabled: false
+
+# Memory limits as on specht-labs, no CPU limits (a throttled agent stalls the
+# datapath). worker3 and worker4 have 2 GB.
+resources:
+  requests:
+    cpu: 100m
+    memory: 192Mi
+  limits:
+    memory: 512Mi
+initResources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    memory: 128Mi
+cgroup:
+  autoMount:
+    resources:
+      requests:
+        cpu: 50m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+operator:
+  # With ipam kubernetes the operator only garbage-collects; one is enough.
+  replicas: 1
+  rollOutPods: true
+  priorityClassName: system-node-critical
+  resources:
+    requests:
+      cpu: 25m
+      memory: 64Mi
+    limits:
+      memory: 256Mi

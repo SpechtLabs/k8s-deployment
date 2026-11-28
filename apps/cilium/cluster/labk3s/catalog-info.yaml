@@ -1,0 +1,32 @@
+# Backstage catalog: this app's entities. Not part of the kustomization;
+# Backstage reads it through the Location in the repo-root catalog-info.yaml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: cilium-labk3s
+  annotations:
+    # ArgoCD cards from the labk3s ArgoCD, through Backstage's /argocd/labk3s
+    # proxy. No Kubernetes annotations: the Kubernetes plugin only knows
+    # specht-labs, where the same selectors would match the wrong pods.
+    argocd/app-name: cilium
+    argocd/proxy-url: /argocd/labk3s
+  title: Cilium (labk3s)
+  description: labk3s's CNI. VXLAN between the nodes' tailnet addresses; no kube-proxy replacement, no Envoy (the Pi 4 kernel's 39-bit address space breaks it).
+  tags: [networking]
+  links:
+    - url: https://docs.cilium.io
+      title: Cilium docs
+      icon: docs
+    - url: https://github.com/cilium/cilium
+      title: cilium/cilium
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: labk3s
+  # Its VXLAN and health checks between the nodes go through the k3s nodes'
+  # grant (api:labk3s-node-mesh, SpechtLabs/homelab modules/k3s-server).
+  dependsOn:
+    - resource:labk3s
+    - resource:tailnet
