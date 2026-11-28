@@ -161,6 +161,12 @@ catalog:
       target: https://github.com/SpechtLabs/homelab/blob/main/tailscale/policy/*.yaml
       rules:
         - allow: [Tailscale]
+    # The specht-labs network policy and its rules (kind: Cilium), from this
+    # one directory only: they decide what reaches what in the cluster.
+    - type: url
+      target: https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/specht-labs/policy/*.yaml
+      rules:
+        - allow: [Cilium]
   providers:
     github:
       spechtlabs:
@@ -181,3 +187,10 @@ catalog:
 tailscale:
   allowedRepos:
     - SpechtLabs/homelab
+
+# Where Backstage may write a Cilium policy's rendered manifests: the
+# specht-labs policy keeps a pull request open here
+# (apps/cilium-network-policies/cluster/specht-labs/policies.yaml).
+cilium:
+  allowedRepos:
+    - SpechtLabs/k8s-deployment
