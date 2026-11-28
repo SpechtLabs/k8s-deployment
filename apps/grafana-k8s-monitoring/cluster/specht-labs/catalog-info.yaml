@@ -32,6 +32,7 @@ spec:
   system: observability
   providesApis:
     - api:alloy-otlp
+    - api:opencost-api
   consumesApis:
     - api:mimir-remote-write
     - api:loki-push
@@ -39,6 +40,10 @@ spec:
     - api:pyroscope-push
     # OpenCost reads its cost inputs from Mimir.
     - api:mimir-query
+    - api:loki-query
+    - api:tempo-query
+    - api:pyroscope-query
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
     # The PDC agent's tunnel.
@@ -50,6 +55,8 @@ metadata:
   name: alloy-otlp
   title: Alloy OTLP receiver
   description: In-cluster OTLP endpoint (grafana-k8s-monitoring-alloy-receiver.monitoring, gRPC :4317, HTTP :4318). Apps send their traces here, and Alloy forwards them to Tempo.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:4317, tcp:4318
   tags: [observability, otlp]
   links:
     - url: https://opentelemetry.io/docs/specs/otlp/
@@ -62,3 +69,25 @@ spec:
   system: observability
   definition:
     $text: https://raw.githubusercontent.com/open-telemetry/opentelemetry-proto/v1.5.0/opentelemetry/proto/collector/trace/v1/trace_service.proto
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: opencost-api
+  title: OpenCost API
+  description: OpenCost's allocation and assets API (grafana-k8s-monitoring-opencost.monitoring :9003). Backstage's OpenCost page reads it through its /opencost proxy.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:9003
+  tags: [observability, cost, rest]
+  links:
+    - url: https://www.opencost.io/docs/integrations/api
+      title: API docs
+      icon: docs
+spec:
+  type: http
+  lifecycle: production
+  owner: group:spechtlabs
+  system: observability
+  definition: |
+    http://grafana-k8s-monitoring-opencost.monitoring.svc.cluster.local:9003
+    (/allocation, /assets): what the cluster's workloads cost.

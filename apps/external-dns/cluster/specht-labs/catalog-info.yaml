@@ -25,6 +25,7 @@ spec:
   system: specht-labs
   consumesApis:
     - api:cloudflare-api
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
     - resource:specht-labs.de

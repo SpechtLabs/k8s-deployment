@@ -17,6 +17,7 @@ metadata:
     backstage.io/kubernetes-label-selector: app.kubernetes.io/name=backstage
     # Its tailnet identity: the lab-argocd egress proxy's tag.
     specht-labs.de/tailnet-src: tag:backstage
+    specht-labs.de/cilium-ports: tcp:7007
   tags: [developer-portal]
   links:
     - url: https://backstage.k8s.specht-labs.de
@@ -41,6 +42,8 @@ spec:
     - api:argocd-api
     - api:tsidp-oidc
     - api:argocd-labk3s-api
+    - api:opencost-api
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
     - resource:backstage-db
@@ -82,6 +85,7 @@ metadata:
     argocd/app-name: backstage
     backstage.io/kubernetes-namespace: backstage
     backstage.io/kubernetes-label-selector: cnpg.io/cluster=backstage-db
+    specht-labs.de/cilium-ports: tcp:5432
   tags: [database, postgresql]
 spec:
   type: database
@@ -90,6 +94,7 @@ spec:
   dependsOn:
     - component:cloudnative-pg
     - resource:specht-labs-backstage-db
+    - resource:specht-labs
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Resource
@@ -97,6 +102,9 @@ metadata:
   name: specht-labs-backstage-db
   title: specht-labs-backstage-db (bucket)
   description: Hetzner Object Storage bucket (fsn1) for backstage-db's WAL archive and base backups.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:fsn1.your-objectstorage.com, fqdn:*.fsn1.your-objectstorage.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [storage, s3, backup]
 spec:
   type: s3-bucket

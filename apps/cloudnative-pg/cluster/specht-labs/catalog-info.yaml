@@ -10,6 +10,10 @@ metadata:
     argocd/app-name: cloudnative-pg
     backstage.io/kubernetes-namespace: cnpg-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/name in (cloudnative-pg,plugin-barman-cloud)
+    # Its admission webhook. The API server calls it from its node's
+    # cilium_host address (10.244.x), which Cilium sees as remote-node.
+    specht-labs.de/cilium-ports: tcp:9443
+    specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
   tags: [database, postgresql]
   links:
     - url: https://cloudnative-pg.io
@@ -30,3 +34,5 @@ spec:
   system: specht-labs
   dependsOn:
     - resource:specht-labs
+  consumesApis:
+    - api:specht-labs-kubernetes-api

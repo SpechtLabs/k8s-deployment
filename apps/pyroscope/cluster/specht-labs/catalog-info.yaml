@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: pyroscope
     backstage.io/kubernetes-namespace: lgtm
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=pyroscope
+    specht-labs.de/cilium-ports: tcp:4040
   tags: [observability, profiles]
   links:
     - url: https://grafana.com/oss/pyroscope/
@@ -32,6 +33,8 @@ spec:
     - resource:specht-labs
     - resource:tailnet-gateway
     - resource:specht-labs-pyroscope
+  consumesApis:
+    - api:specht-labs-kubernetes-api
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API
@@ -39,6 +42,8 @@ metadata:
   name: pyroscope-push
   title: Pyroscope push
   description: Profile ingestion (push.v1.PusherService, Connect/gRPC) on pyroscope :4040.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:4040
   tags: [observability, profiles, grpc]
   links:
     - url: https://grafana.com/docs/pyroscope/latest/reference-server-api/
@@ -58,6 +63,8 @@ metadata:
   name: pyroscope-query
   title: Pyroscope query
   description: Profile queries (querier.v1.QuerierService, Connect/gRPC) on pyroscope :4040. Grafana Cloud reads it through PDC.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:4040
   tags: [observability, profiles, grpc]
   links:
     - url: https://grafana.com/docs/pyroscope/latest/reference-server-api/
@@ -77,6 +84,9 @@ metadata:
   name: specht-labs-pyroscope
   title: specht-labs-pyroscope (bucket)
   description: Hetzner Object Storage bucket (hel1) for Pyroscope's profile blocks.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:hel1.your-objectstorage.com, fqdn:*.hel1.your-objectstorage.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [storage, s3]
 spec:
   type: s3-bucket

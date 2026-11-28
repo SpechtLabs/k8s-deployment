@@ -12,6 +12,7 @@ metadata:
     argocd/app-name: static-pages
     backstage.io/kubernetes-namespace: static-pages
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=static-pages
+    specht-labs.de/cilium-ports: tcp:8080, tcp:8081
   tags: [website]
   links:
     - url: https://specht-labs.de
@@ -39,6 +40,11 @@ metadata:
   name: cedi-testing
   title: cedi-testing (bucket)
   description: Backblaze B2 bucket (eu-central-003) holding the sites StaticPages serves, fronted by cdn.specht-labs.de.
+  annotations:
+    # The S3 API, and the sites' files through cdn.specht-labs.de (Cloudflare,
+    # in front of B2's f003 download host).
+    specht-labs.de/cilium-dst: fqdn:s3.eu-central-003.backblazeb2.com, fqdn:*.s3.eu-central-003.backblazeb2.com, fqdn:cdn.specht-labs.de, fqdn:f003.backblazeb2.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [storage, s3]
 spec:
   type: s3-bucket

@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: tunnel-hornberg
     backstage.io/kubernetes-namespace: tunnel-hornberg
     backstage.io/kubernetes-label-selector: app.kubernetes.io/name=tunnel-hornberg
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [website]
   links:
     - url: https://tunnel-hornberg.de

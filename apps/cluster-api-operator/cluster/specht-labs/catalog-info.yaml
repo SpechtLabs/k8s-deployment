@@ -11,6 +11,10 @@ metadata:
     # The operator and the provider controllers it installs, in their own
     # namespaces.
     backstage.io/kubernetes-label-selector: control-plane in (controller-manager,caph-controller-manager)
+    # Its admission webhook. The API server calls it from its node's
+    # cilium_host address (10.244.x), which Cilium sees as remote-node.
+    specht-labs.de/cilium-ports: tcp:9443
+    specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
   tags: [cluster-api, hetzner]
   links:
     - url: https://cluster-api-operator.sigs.k8s.io
@@ -33,5 +37,8 @@ spec:
   consumesApis:
     # CAPH creates the servers, networks, placement groups and load balancer.
     - api:hetzner-cloud-api
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
+    # Fetches the providers' components from their GitHub releases.
+    - component:github

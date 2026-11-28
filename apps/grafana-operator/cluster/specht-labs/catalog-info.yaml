@@ -10,6 +10,8 @@ metadata:
     argocd/app-name: grafana-operator
     backstage.io/kubernetes-namespace: grafana-operator
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=grafana-operator
+    # The operator and its slo-sync Job.
+    specht-labs.de/cilium-selector: '*'
   tags: [observability]
   links:
     - url: https://grafana.github.io/grafana-operator/docs/
@@ -25,5 +27,6 @@ spec:
   system: observability
   consumesApis:
     - api:grafana-http-api
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs

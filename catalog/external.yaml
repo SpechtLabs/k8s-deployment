@@ -30,6 +30,9 @@ metadata:
   name: hetzner-cloud-api
   title: Hetzner Cloud API
   description: REST API for the Hetzner Cloud project (api.hetzner.cloud/v1).
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:api.hetzner.cloud
+    specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, hetzner, rest]
   links:
     - url: https://docs.hetzner.cloud
@@ -93,6 +96,9 @@ metadata:
   name: cloudflare-api
   title: Cloudflare API (DNS)
   description: The zone and DNS record endpoints of the Cloudflare v4 API, the part external-dns and cert-manager's DNS-01 solver use.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:api.cloudflare.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, dns, rest]
   links:
     - url: https://developers.cloudflare.com/api/resources/dns/subresources/records/
@@ -138,6 +144,9 @@ metadata:
   name: tailscale-api
   title: Tailscale API
   description: Tailscale's v2 REST API (api.tailscale.com/api/v2). The operators use it to create auth keys and manage their devices.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:api.tailscale.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, tailscale, rest]
   links:
     - url: https://tailscale.com/api
@@ -159,6 +168,10 @@ metadata:
   name: grafana-cloud
   title: Grafana Cloud
   description: The spechtlabs Grafana Cloud stack. Dashboards, alerts and SLOs over the self-hosted LGTM stack, which it queries through PDC.
+  annotations:
+    # The stack, and the PDC agent's SSH tunnel (private-datasource-connect-*.grafana.net:22).
+    specht-labs.de/cilium-dst: fqdn:*.grafana.net
+    specht-labs.de/cilium-ports: tcp:443, tcp:22
   tags: [third-party, observability]
   links:
     - url: https://spechtlabs.grafana.net
@@ -189,6 +202,9 @@ metadata:
   name: grafana-http-api
   title: Grafana HTTP API
   description: The Grafana Cloud stack's HTTP API (spechtlabs.grafana.net/api), used with a service account token.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:spechtlabs.grafana.net
+    specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, observability, rest]
   links:
     - url: https://grafana.com/docs/grafana/latest/developers/http_api/
@@ -233,6 +249,9 @@ metadata:
   name: letsencrypt-acme
   title: Let's Encrypt ACME v2
   description: The ACME (RFC 8555) endpoints at acme-v02.api.letsencrypt.org.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:acme-v02.api.letsencrypt.org
+    specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, certificates, rest]
   links:
     - url: https://datatracker.ietf.org/doc/html/rfc8555
@@ -253,6 +272,9 @@ metadata:
   name: github
   title: GitHub
   description: Hosts the SpechtLabs repos. Argo CD pulls from them; Backstage discovers catalog entities and shows insights through the spechtlabs-backstage GitHub App.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:github.com, fqdn:api.github.com, fqdn:*.githubusercontent.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, git]
   links:
     - url: https://github.com/SpechtLabs
@@ -266,3 +288,43 @@ spec:
   lifecycle: production
   owner: group:spechtlabs
   system: external-services
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: helm-chart-repositories
+  title: Helm chart repositories
+  description: The upstream Helm repositories (and the OCI registry) the apps' Kustomize helmCharts inflate their charts from. Argo CD's repo-server fetches them on render.
+  tags: [third-party, helm]
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: external-services
+  providesApis:
+    - api:helm-chart-repositories
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: helm-chart-repositories
+  title: Helm chart repositories
+  description: The repositories of every apps/*/base/kustomization.yaml helmCharts entry. GitHub Pages repositories redirect their chart downloads to GitHub.
+  annotations:
+    # Keep in step with the helmCharts repos: an app with a new repository
+    # renders only once its host is here.
+    specht-labs.de/cilium-dst: >-
+      fqdn:*.github.io, fqdn:charts.jetstack.io, fqdn:charts.hetzner.cloud,
+      fqdn:charts.specht-labs.de, fqdn:helm.cilium.io, fqdn:pkgs.tailscale.com,
+      fqdn:registry-1.docker.io, fqdn:auth.docker.io,
+      fqdn:production.cloudflare.docker.com, fqdn:*.githubusercontent.com
+    specht-labs.de/cilium-ports: tcp:443
+  tags: [third-party, helm]
+spec:
+  type: helm-repository
+  lifecycle: production
+  owner: group:spechtlabs
+  system: external-services
+  definition: |
+    Helm repository index.yaml and chart archives over HTTPS, and
+    oci://docker.io/envoyproxy.

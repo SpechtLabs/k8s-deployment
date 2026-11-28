@@ -27,3 +27,5 @@ spec:
   system: specht-labs
   dependsOn:
     - resource:specht-labs
+  consumesApis:
+    - api:specht-labs-kubernetes-api

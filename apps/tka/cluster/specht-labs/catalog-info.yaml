@@ -23,6 +23,8 @@ spec:
   dependsOn:
     - resource:specht-labs
     - resource:tailnet
+  consumesApis:
+    - api:specht-labs-kubernetes-api
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API

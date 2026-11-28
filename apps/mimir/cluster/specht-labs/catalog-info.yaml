@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: mimir
     backstage.io/kubernetes-namespace: lgtm
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=mimir
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [observability, metrics]
   links:
     - url: https://grafana.com/oss/mimir/
@@ -47,6 +48,7 @@ metadata:
     # From the tailnet it's on the tailnet Gateway's plain-HTTP listener.
     specht-labs.de/tailnet-dst: svc:lgtm
     specht-labs.de/tailnet-ports: tcp:80
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [observability, metrics, protobuf]
   links:
     - url: https://prometheus.io/docs/specs/prw/remote_write_spec/
@@ -66,6 +68,8 @@ metadata:
   name: mimir-query
   title: Mimir query (Prometheus HTTP API)
   description: PromQL queries, series and label lookups at mimir-gateway /prometheus/api/v1. Grafana Cloud reads it through PDC; OpenCost reads it in-cluster.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [observability, metrics, rest]
   links:
     - url: https://prometheus.io/docs/prometheus/latest/querying/api/
@@ -86,6 +90,9 @@ metadata:
   name: specht-labs-mimir-blocks
   title: specht-labs-mimir-blocks (bucket)
   description: Hetzner Object Storage bucket (hel1) for Mimir's TSDB blocks.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:hel1.your-objectstorage.com, fqdn:*.hel1.your-objectstorage.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [storage, s3]
 spec:
   type: s3-bucket

@@ -1,0 +1,147 @@
+# Allows the catalog's relations can't express (kind: Cilium, spec.type rule).
+# Each names its sources and destinations: catalog entities (their pods, or an
+# API's providers), entity:<Cilium entity>, cidr:, fqdn: (destinations only),
+# or * for every endpoint of the policy. Without ports, every port.
+#
+# Prefer a relation or an annotation: a rule is for traffic that isn't one
+# entity using another's API.
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: scrape-pods
+  title: Alloy scrapes every pod's metrics
+  description: >-
+    grafana-k8s-monitoring's Alloy scrapes the pods' /metrics endpoints,
+    found through annotations and ServiceMonitors rather than relations.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:grafana-k8s-monitoring]
+  to: ['*']
+  # Every port, for now: each pod's metrics port differs. Narrow this once
+  # audit mode (Hubble's AUDIT verdicts) shows which ports Alloy uses.
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: scrape-nodes
+  title: Alloy scrapes the nodes
+  description: >-
+    The kubelets (cAdvisor), node-exporter, Beyla and Cilium's own metrics,
+    all on the nodes' host network.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:grafana-k8s-monitoring]
+  to: [entity:host, entity:remote-node]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: beyla-nodes
+  title: Beyla on the nodes reaches its cache and Alloy
+  description: >-
+    grafana-k8s-monitoring's Beyla runs on every node's host network: it
+    reads pod metadata from beyla-k8s-cache and sends what it instruments
+    to Alloy's OTLP receiver. Cilium sees it as host or remote-node.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [entity:host, entity:remote-node]
+  to: [component:grafana-k8s-monitoring]
+  ports: [tcp:50055, tcp:4317, tcp:4318]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: cert-checker-probes
+  title: cert-checker probes the public certificates
+  description: >-
+    cert-checker opens a TLS connection to every name in its values
+    (apps/cert-checker/base/helm-values.yaml) to read the certificate.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:cert-checker]
+  to:
+    - fqdn:cedi.dev
+    - fqdn:metallglanz.com
+    - fqdn:argocd.specht-labs.de
+    - fqdn:cert-checker.cedi.dev
+    - fqdn:grafana.specht-labs.de
+    - fqdn:cedric-kienzler.de
+    - fqdn:goldschmiede-metallglanz.de
+    - fqdn:short.cedi.dev
+    - fqdn:ccl.pw
+    - fqdn:dash.ccl.pw
+    - fqdn:kienzler.io
+    - fqdn:hass.elbschloss.xyz
+    - fqdn:nas.elbschloss.xyz
+    - fqdn:stream.elbschloss.xyz
+  # :80 for the plain-HTTP redirect.
+  ports: [tcp:443, tcp:80]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: cert-manager-propagation-check
+  title: cert-manager checks DNS-01 propagation
+  description: >-
+    Before it asks Let's Encrypt to validate, cert-manager queries the
+    zone's authoritative nameservers (Cloudflare's) for the challenge record.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:cert-manager]
+  to: [fqdn:*.ns.cloudflare.com]
+  ports: [udp:53, tcp:53]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: cnpg-instances
+  title: CloudNativePG manages its instances
+  description: >-
+    The operator reaches each PostgreSQL pod's instance manager, and the
+    instance manager watches its Cluster object through the API server.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:cloudnative-pg]
+  to: [resource:backstage-db]
+  ports: [tcp:8000]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: cnpg-instances-kubernetes-api
+  title: PostgreSQL instances reach the API server
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [resource:backstage-db]
+  to: [api:specht-labs-kubernetes-api]
+  ports: [tcp:6443]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: backstage-api-definitions
+  title: Backstage reads API definitions
+  description: >-
+    The catalog fetches the APIs' $text definitions from the hosts
+    backend.reading.allow lists (GitHub's are component:github's).
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:backstage]
+  to: [fqdn:docs.hetzner.cloud, fqdn:api.tailscale.com]
+  ports: [tcp:443]

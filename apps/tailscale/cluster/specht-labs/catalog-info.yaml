@@ -10,6 +10,8 @@ metadata:
     argocd/app-name: tailscale
     backstage.io/kubernetes-namespace: tailscale
     backstage.io/kubernetes-label-selector: app=operator
+    # The operator and every proxy it runs (tailnet-ingress, the egress Services).
+    specht-labs.de/cilium-selector: '*'
   tags: [networking, tailscale]
   links:
     - url: https://tailscale.com/kb/1236/kubernetes-operator
@@ -25,6 +27,7 @@ spec:
   system: specht-labs
   consumesApis:
     - api:tailscale-api
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
     - resource:tailnet

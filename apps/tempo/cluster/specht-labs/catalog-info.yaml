@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: tempo
     backstage.io/kubernetes-namespace: lgtm
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=tempo
+    specht-labs.de/cilium-ports: tcp:8080, tcp:4317, tcp:4318
   tags: [observability, traces]
   links:
     - url: https://grafana.com/oss/tempo/
@@ -34,6 +35,9 @@ spec:
     - resource:specht-labs
     - resource:tailnet-gateway
     - resource:specht-labs-tempo-traces
+  consumesApis:
+    # The metrics-generator writes span metrics to Mimir.
+    - api:mimir-remote-write
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API
@@ -47,6 +51,7 @@ metadata:
     # From the tailnet it's on the tailnet Gateway's plain-HTTP listener.
     specht-labs.de/tailnet-dst: svc:lgtm
     specht-labs.de/tailnet-ports: tcp:80
+    specht-labs.de/cilium-ports: tcp:4317, tcp:4318
   tags: [observability, traces, otlp]
   links:
     - url: https://opentelemetry.io/docs/specs/otlp/
@@ -66,6 +71,8 @@ metadata:
   name: tempo-query
   title: Tempo query
   description: Trace lookup, TraceQL search and TraceQL metrics on tempo-query-frontend :3200. Grafana Cloud reads it through PDC.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:3200
   tags: [observability, traces, rest]
   links:
     - url: https://grafana.com/docs/tempo/latest/api_docs/
@@ -86,6 +93,9 @@ metadata:
   name: specht-labs-tempo-traces
   title: specht-labs-tempo-traces (bucket)
   description: Hetzner Object Storage bucket (hel1) for Tempo's trace blocks.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:hel1.your-objectstorage.com, fqdn:*.hel1.your-objectstorage.com
+    specht-labs.de/cilium-ports: tcp:443
   tags: [storage, s3]
 spec:
   type: s3-bucket

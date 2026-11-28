@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: bogen-web
     backstage.io/kubernetes-namespace: bogen-web
     backstage.io/kubernetes-label-selector: app.kubernetes.io/name=bogen-web
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [website]
   links:
     - url: https://bogen.kienzlers-world.de

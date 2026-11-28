@@ -26,3 +26,33 @@ spec:
   dependsOn:
     - component:cluster-api-operator
     - component:hetzner-cloud
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: specht-labs-kubernetes-api
+  title: specht-labs Kubernetes API
+  description: >-
+    The specht-labs API server (kubernetes.default.svc, on the control-plane
+    nodes at :6443). The operators, controllers and Backstage that consume it
+    watch and change the cluster's objects.
+  annotations:
+    # A Cilium entity, not a pod: the network policy allows its consumers to
+    # reach the API server, wherever it runs. Cluster API reaches it the way
+    # it would a remote cluster, through the control-plane load balancer
+    # (the Cluster's spec.controlPlaneEndpoint, which CAPH fills in), which
+    # Cilium sees as world: keep the address in step with it.
+    specht-labs.de/cilium-dst: entity:kube-apiserver, cidr:91.98.221.216/32
+    specht-labs.de/cilium-ports: tcp:6443, tcp:443
+  tags: [kubernetes, rest]
+  links:
+    - url: https://kubernetes.io/docs/reference/kubernetes-api/
+      title: API reference
+      icon: docs
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:spechtlabs
+  system: specht-labs
+  definition:
+    $text: https://raw.githubusercontent.com/kubernetes/kubernetes/v1.35.4/api/openapi-spec/swagger.json

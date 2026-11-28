@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: argocd
     backstage.io/kubernetes-namespace: argocd
     backstage.io/kubernetes-label-selector: app.kubernetes.io/part-of=argocd
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [gitops]
   links:
     - url: https://argocd.k8s.specht-labs.de
@@ -33,6 +34,8 @@ spec:
   consumesApis:
     - api:tsidp-oidc
     - api:alloy-otlp
+    - api:helm-chart-repositories
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
     - resource:tailnet-gateway
@@ -51,6 +54,7 @@ metadata:
     specht-labs.de/tailnet-dst: svc:argocd
     specht-labs.de/tailnet-ports: tcp:443
     specht-labs.de/tailnet-allow: group:admins
+    specht-labs.de/cilium-ports: tcp:8080
   tags: [gitops, rest]
   links:
     - url: https://argo-cd.readthedocs.io/en/stable/developer-guide/api-docs/

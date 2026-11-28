@@ -10,6 +10,10 @@ metadata:
     argocd/app-name: envoy-gateway
     backstage.io/kubernetes-namespace: envoy-gateway-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/name in (gateway-helm,envoy)
+    # Its admission webhook. The API server calls it from its node's
+    # cilium_host address (10.244.x), which Cilium sees as remote-node.
+    specht-labs.de/cilium-ports: tcp:9443
+    specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
   tags: [networking, gateway-api]
   links:
     - url: https://gateway.envoyproxy.io
@@ -25,6 +29,8 @@ spec:
   system: specht-labs
   dependsOn:
     - resource:specht-labs
+  consumesApis:
+    - api:specht-labs-kubernetes-api
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Resource
@@ -36,6 +42,10 @@ metadata:
     argocd/app-name: envoy-gateway
     backstage.io/kubernetes-namespace: envoy-gateway-system
     backstage.io/kubernetes-label-selector: gateway.networking.k8s.io/gateway-name=shared
+    # Envoy listens on the Gateway ports + 10000. The Hetzner load balancer's traffic
+    # arrives from outside, or from another node when it lands on one without a proxy.
+    specht-labs.de/cilium-ports: tcp:10080, tcp:10443, tcp:10022
+    specht-labs.de/cilium-allow: entity:world, entity:remote-node
   tags: [networking, gateway-api, load-balancer]
 spec:
   type: gateway
@@ -46,6 +56,7 @@ spec:
     # The load balancer, created by hcloud-ccm.
     - component:hcloud-ccm
     - resource:letsencrypt-prod
+    - resource:specht-labs
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Resource
@@ -57,6 +68,9 @@ metadata:
     argocd/app-name: envoy-gateway
     backstage.io/kubernetes-namespace: envoy-gateway-system
     backstage.io/kubernetes-label-selector: gateway.networking.k8s.io/gateway-name=tailnet
+    # Reached only through the tailnet-ingress ProxyGroup.
+    specht-labs.de/cilium-ports: tcp:10080, tcp:10443
+    specht-labs.de/cilium-allow: component:tailscale
   tags: [networking, gateway-api, tailscale]
 spec:
   type: gateway
@@ -67,3 +81,4 @@ spec:
     - component:tailscale
     - resource:tailnet
     - resource:letsencrypt-prod
+    - resource:specht-labs

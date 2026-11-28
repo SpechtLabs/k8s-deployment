@@ -22,5 +22,6 @@ spec:
   system: specht-labs
   consumesApis:
     - api:hetzner-cloud-api
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
