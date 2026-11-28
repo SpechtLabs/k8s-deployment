@@ -2,8 +2,8 @@
 # (SpechtLabs/homelab modules/nut-server; metrics from isa's node_exporter
 # textfile, ups-metrics, every 30 s). Grafana-managed rules on the homelab
 # Mimir tenant, in Infrastructure. The power-loss shutdown itself needs no
-# human; these say it's happening, that it can't (metrics stale), or that the
-# battery needs replacing. Every query is about the one UPS: no labels to split.
+# human; these say it's happening, that it can't (metrics stale), that a host
+# stayed off after it (nut-wake), or that the battery needs replacing. Every query is about the one UPS: no labels to split.
 # Each rule links its panel on the UPS & NUT dashboard (hack/gen-ups-dashboard.py
 # numbers panels in order: moving one there means updating __panelId__ here).
 apiVersion: grafana.integreatly.org/v1beta1
@@ -282,6 +282,124 @@ spec:
           uid: mimir-homelab
         editorMode: code
         expr: 'min by (upstream) (ups_upstream_up)'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 0.5
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: ups-wake-gave-up
+    title: UPS — host still off after a power cut
+    condition: B
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: ups
+      category: power
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/elbschloss/how-to/respond-to-a-ups-alert/#ups-wake-gave-up
+      summary: '{{ $labels.host }} stayed off after the mains came back, and isas wake attempts didnt bring it up'
+      description: 'The UPS was on battery long enough for the early hosts to power off, and the mains came back before the battery was flat, so their outlets never lost power. nut-wake on isa power-cycled the hosts PoE port (or sent the NUC a magic packet) twice, 5 min apart, and it is still neither linked up nor answering ping. `sudo nut-wake --config /etc/nut-wake/hosts.json --status` and `journalctl -u nut-wake` on isa. Resolves once the host is back.'
+      __dashboardUid__: ups-nut
+      __panelId__: '10'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: 'max by (host) (nut_wake_host_gave_up)'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.5
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: ups-wake-broken
+    title: UPS — isa cant wake hosts after a power cut
+    condition: B
+    for: 30m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: ups
+      category: power
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/elbschloss/how-to/respond-to-a-ups-alert/#ups-wake-broken
+      summary: 'nut-wake on isa cant read the switch ports from UniFi, or has stopped running'
+      description: 'After a power cut that ends before the battery is flat, the early hosts stay off unless nut-wake on isa power-cycles their PoE ports through UniFi. It cant now: the UniFi controller doesnt answer its API key, or its certificate no longer matches the pinned one (nut_wake_unifi_cert_sha256), or the nut-wake timer stopped. `journalctl -u nut-wake -n 20` on isa says which.'
+      __dashboardUid__: ups-nut
+      __panelId__: '7'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: 'max(nut_wake_unifi_up) * (time() - max(nut_wake_timestamp_seconds) < bool 300)'
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
