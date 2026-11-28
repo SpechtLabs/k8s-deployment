@@ -1,6 +1,15 @@
 rollOutCiliumPods: true
 priorityClassName: "system-node-critical"
 
+# The agent's own metrics (:9962), scraped by grafana-k8s-monitoring's Alloy
+# through a ServiceMonitor (prometheusOperatorObjects). trustCRDsExist: Argo CD
+# renders with kustomize, which can't tell the chart the CRD is installed.
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    trustCRDsExist: true
+
 # Resources: every container has an explicit MEMORY LIMIT to prevent OOM-killing the
 # kubelet on cx23 nodes (3.9 GiB RAM each). No CPU limits anywhere — throttling
 # cilium-agent is dangerous (starvation incident 2026). CPU requests only for
@@ -52,16 +61,35 @@ cni:
 
 hubble:
   metrics:
+    # Contexts are kept to namespaces and workloads: the spechtlabs Mimir tenant
+    # has a series limit (apps/mimir/base/helm-values.yaml), and per-pod labels
+    # would multiply every series by each rollout.
     enabled:
-      - dns:query;ignoreAAAA
-      - drop
-      - tcp
-      - flow
-      - icmp
+      # A DNS response's source is CoreDNS and its destination the asking pod.
+      - dns:query;ignoreAAAA;sourceContext=namespace;destinationContext=namespace
+      - drop:sourceContext=namespace;destinationContext=namespace;labelsContext=source_namespace,destination_namespace
+      - tcp:labelsContext=source_namespace,destination_namespace
+      - flow:labelsContext=source_namespace,destination_namespace
+      - icmp:labelsContext=source_namespace,destination_namespace
+      - port-distribution
       - http
+      # Policy verdicts per workload pair: what the network policy
+      # (apps/cilium-network-policies) allows, drops, and, in audit mode,
+      # would drop.
+      - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace
+      # Traffic leaving the cluster, by DNS name where Cilium knows it: shows
+      # whether the policy's toFQDNs rules cover what workloads reach.
+      - flows-to-world:any-drop;port;destinationContext=dns|ip;labelsContext=source_namespace,source_workload
+    # Scraped by grafana-k8s-monitoring's Alloy (prometheusOperatorObjects).
+    serviceMonitor:
+      enabled: true
   relay:
     enabled: true
     rollOutPods: true
+    prometheus:
+      enabled: true
+      serviceMonitor:
+        enabled: true
     # -- hubble-relay Deployment
     resources:
       requests:
@@ -96,6 +124,10 @@ kubeProxyReplacement: "true"
 operator:
   rollOutPods: true
   priorityClassName: "system-node-critical"
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
   # -- cilium-operator Deployment
   resources:
     requests:
@@ -106,6 +138,9 @@ operator:
 
 # -- cilium-envoy DaemonSet (no init containers)
 envoy:
+  prometheus:
+    serviceMonitor:
+      enabled: true
   resources:
     requests:
       cpu: 100m
