@@ -25,6 +25,7 @@ backend:
           - /grafana/grafana/
           - /grafana/loki/
           - /grafana/pyroscope/
+          - /kubernetes/kubernetes/
           - /open-telemetry/opentelemetry-proto/
           - /prometheus/prometheus/
           - /SpechtLabs/tka/
