@@ -81,6 +81,9 @@ patches:
                 scopes:
                   - openid
                 getUserInfo: true
+                # tsidp's groups claim (argocd-admins, argocd-viewers; homelab
+                # tailscale/policy/grants.yaml), read by policy.csv below.
+                insecureEnableGroups: true
                 Default: username
                 claimMapping:
                   Default: username
@@ -106,10 +109,13 @@ patches:
         value: |-
           p, role:org-admin, *, *, *, allow
           p, role:viewer, *, get, *, allow
+          g, argocd-admins, role:org-admin
+          g, argocd-viewers, role:readonly
           g, cedi@github, role:org-admin
           g, cedi@github.idp.sphinx-map.ts.net, role:org-admin
           g, cedi, role:org-admin
 
+      # groups: tsidp's argocd-admins and argocd-viewers (see the base).
       - op: replace
         path: "/data/scopes"
-        value: "[username,email]"
+        value: "[groups,username,email]"

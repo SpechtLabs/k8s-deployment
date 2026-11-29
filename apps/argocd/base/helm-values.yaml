@@ -318,11 +318,19 @@ configs:
 
   rbac:
     create: true
+    # Everyone else signed in (and the backstage API-key account) reads.
     policy.default: role:readonly
-    scopes: "[username,email]"
+    scopes: "[groups,username,email]"
+    # tsidp puts argocd-admins into group:admins' tokens and argocd-viewers
+    # into group:sre's (homelab tailscale/policy/grants.yaml): admins get
+    # admin, SREs read only. The cedi lines are the fallback until a sign-in
+    # shows the groups claim arriving; drop them then.
     policy.csv: |
       p, role:org-admin, *, *, *, allow
       p, role:viewer, *, get, *, allow
+
+      g, argocd-admins, role:org-admin
+      g, argocd-viewers, role:readonly
 
       g, cedi@github, role:org-admin
       g, cedi@github.idp.sphinx-map.ts.net, role:org-admin
