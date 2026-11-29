@@ -14,11 +14,9 @@ metadata:
     # forms, not backstage.io/kubernetes-*, for the reason above.
     specht-labs.de/cilium-namespaces: argocd
     specht-labs.de/cilium-selector: app.kubernetes.io/part-of=argocd
-    # argocd-server: the lab Gateway's Envoy reaches it (dependsOn
-    # resource:lab-gateway below), and the tailnet-ingress ProxyGroup's pods
-    # forward svc:labk3s-argocd-api (Backstage) to it.
+    # argocd-server: only the lab Gateway's Envoy reaches it (dependsOn
+    # resource:lab-gateway below), for the UI and for Backstage's API calls.
     specht-labs.de/cilium-ports: tcp:8080
-    specht-labs.de/cilium-allow: component:tailscale-labk3s
     # The application controller's scrape annotation (controller-metrics.patch.yaml).
     specht-labs.de/cilium-metrics-ports: tcp:8082
   title: Argo CD (labk3s)

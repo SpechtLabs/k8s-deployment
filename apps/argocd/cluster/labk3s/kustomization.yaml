@@ -4,7 +4,6 @@ namespace: argocd
 
 resources:
   - ../../base/
-  - argocd-api-tailnet.yaml
   # Behind the lab Gateway: https://argo.lab.specht-labs.de.
   - certificate.yaml
   - tlsroute.yaml

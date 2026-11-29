@@ -1,4 +1,5 @@
-# The HA proxies behind labk3s's Tailscale Services (svc:labk3s-argocd-api).
+# The HA proxies behind labk3s's Tailscale Service svc:lab-gateway, the lab
+# Gateway (../../../envoy-gateway/cluster/labk3s), labk3s's one way in.
 # A Service with the tailscale.com/proxy-group: tailnet-ingress annotation
 # becomes a Tailscale Service that both replicas advertise; the operator creates
 # it through the API (its OAuth client needs General/Services write) and DNATs
