@@ -21,6 +21,12 @@ metadata:
     tailscale.com/proxy-group: tailnet-ingress
     tailscale.com/hostname: lab-gateway
     tailscale.com/tags: tag:k3s
+    # A record, pinned to svc:lab-gateway's VIP (assigned 2026-11-29): the
+    # status also carries the MagicDNS hostname, which external-dns would
+    # publish as a CNAME instead. Published by labk3s's own external-dns
+    # (../../../external-dns/cluster/labk3s, owner labk3s).
+    external-dns.kubernetes.io/hostname: "*.lab.specht-labs.de,lab.specht-labs.de"
+    external-dns.kubernetes.io/target: "100.125.172.162"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale

@@ -60,9 +60,36 @@ spec:
   type: gateway
   owner: group:spechtlabs
   system: labk3s
+  providesApis:
+    - api:lab-gateway-https
   dependsOn:
     - component:envoy-gateway-labk3s
     - component:tailscale-labk3s
     - resource:letsencrypt-prod-labk3s
     - resource:tailnet
     - resource:labk3s
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: lab-gateway-https
+  title: lab Gateway (*.lab.specht-labs.de)
+  description: >-
+    HTTPS on *.lab.specht-labs.de from the tailnet, through the Tailscale
+    Service svc:lab-gateway (VIP 100.125.172.162). Admins and SREs reach the
+    Gateway itself; each app behind it declares its own API with the same
+    destination and its own consumers.
+  annotations:
+    specht-labs.de/tailnet-dst: svc:lab-gateway
+    specht-labs.de/tailnet-ports: tcp:443
+    specht-labs.de/tailnet-allow: group:admins, group:sre
+  tags: [networking, gateway-api, tailscale]
+spec:
+  type: http
+  lifecycle: production
+  owner: group:spechtlabs
+  system: labk3s
+  definition: |
+    https://<app>.lab.specht-labs.de (svc:lab-gateway, tcp:443), tailnet
+    only; TLS terminated with the wildcard certificate, or passed through to
+    the app.
