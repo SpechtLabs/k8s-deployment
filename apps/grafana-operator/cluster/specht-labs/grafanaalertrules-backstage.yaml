@@ -33,7 +33,7 @@ spec:
       dashboards: grafana-cloud
   folderRef: applications
   name: backstage
-  interval: 1m
+  interval: 2m
   rules:
   - uid: bs-no-ready-pod
     title: Backstage — no ready pod
