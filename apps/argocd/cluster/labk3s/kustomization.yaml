@@ -80,7 +80,7 @@ patches:
                 issuer: https://idp.sphinx-map.ts.net
                 clientID: $argocd-oidc:tailscale.clientID
                 clientSecret: $argocd-oidc:tailscale.clientSecret
-                redirectURI: https://lab-argocd.sphinx-map.ts.net/api/dex/callback
+                redirectURI: https://argo.lab.specht-labs.de/api/dex/callback
                 scopes:
                   - openid
                 getUserInfo: true
@@ -91,17 +91,17 @@ patches:
                 claimMapping:
                   Default: username
 
+      # The lab Gateway's name for it (tlsroute.yaml); tsidp's "Lab ArgoCD"
+      # client lists its Dex callback since 2026-11-29.
       - op: replace
         path: "/data/url"
-        value: https://lab-argocd.sphinx-map.ts.net
+        value: https://argo.lab.specht-labs.de
 
-      # The lab Gateway's name for it (tlsroute.yaml). Argo CD lets Dex
-      # redirect back to it; Dex's own callback (above) stays on url until
-      # tsidp's client knows argo.lab.specht-labs.de, then the two swap.
+      # The old name, the Tailscale Service svc:lab-argocd, until it goes.
       - op: add
         path: "/data/additionalUrls"
         value: |
-          - https://argo.lab.specht-labs.de
+          - https://lab-argocd.sphinx-map.ts.net
 
       # Backstage's ArgoCD plugin (on specht-labs): an API-key-only account
       # (no UI login). Read access comes from rbac policy.default
