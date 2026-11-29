@@ -11,6 +11,7 @@ metadata:
     backstage.io/kubernetes-namespace: lgtm
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=mimir
     specht-labs.de/cilium-ports: tcp:8080
+    specht-labs.de/cilium-metrics-ports: tcp:8080, tcp:9150 # components, memcached exporters
   tags: [observability, metrics]
   links:
     - url: https://grafana.com/oss/mimir/

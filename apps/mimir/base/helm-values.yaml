@@ -165,6 +165,66 @@ gateway:
 kafka:
   enabled: false
 
+# Caches (memcached, one replica each). Until 2026-11-29 there were none:
+# every query over older data read index headers, postings and chunks from
+# Hetzner Object Storage through the store-gateways. The SLO plugin's 28d
+# sum_over_time queries, re-run every minute, waited on those reads and
+# saturated the queriers at the top of each hour. A cache pod that is lost
+# only slows queries (Mimir falls back to object storage); it costs no data.
+# Memory: allocatedMemory x 1.2 per pod (the chart's own sizing), plus the
+# exporter sidecar. Cache traffic stays inside app.kubernetes.io/instance=
+# mimir, which the Cilium policy allows between Mimir's own pods.
+memcachedExporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 96Mi
+results-cache:   # query-frontend: whole query results
+  enabled: true
+  allocatedMemory: 128
+  resources:      # the chart's default requests 500m CPU per cache
+    requests:
+      cpu: 25m
+      memory: 154Mi
+    limits:
+      memory: 154Mi
+chunks-cache:    # store-gateway: chunk bytes, the bulk of a 28d read
+  enabled: true
+  allocatedMemory: 512
+  resources:
+    requests:
+      cpu: 25m
+      memory: 614Mi
+    limits:
+      memory: 614Mi
+index-cache:     # store-gateway: postings and series
+  enabled: true
+  allocatedMemory: 256
+  resources:
+    requests:
+      cpu: 25m
+      memory: 307Mi
+    limits:
+      memory: 307Mi
+metadata-cache:  # bucket listings and block metadata
+  enabled: true
+  allocatedMemory: 64
+  resources:
+    requests:
+      cpu: 25m
+      memory: 77Mi
+    limits:
+      memory: 77Mi
+
+# Self-monitoring: ServiceMonitors for every component and cache, picked up by
+# Alloy (prometheusOperatorObjects) like Tempo's. Before 2026-11-29 Mimir had no
+# metrics of its own, so the read path could only be judged from the outside.
+metaMonitoring:
+  serviceMonitor:
+    enabled: true
+
 # Chart-rendered Helm test Job (runs once via GitOps). Bound it like everything
 # else: cpu+mem request, mem limit, no cpu limit.
 smoke_test:
