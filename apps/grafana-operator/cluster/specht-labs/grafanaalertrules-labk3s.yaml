@@ -108,7 +108,14 @@ spec:
           type: prometheus
           uid: mimir-homelab
         editorMode: code
-        expr: kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"}
+        # Per node, whatever kube-state-metrics pod reported it (a new instance
+        # label after a restart must not re-fire the alert). A node tainted
+        # node.kubernetes.io/out-of-service is down on purpose (dead hardware
+        # waiting for parts) and doesn't count until the taint goes.
+        expr: |-
+          max by (cluster, node) (kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"})
+          unless on (node)
+          max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -244,6 +251,14 @@ spec:
           max by (namespace, pod) (kube_pod_status_ready{cluster="labk3s", condition="true"} == 0)
           unless on (namespace, pod)
           max by (namespace, pod) (kube_pod_status_phase{cluster="labk3s", phase=~"Succeeded|Failed"} == 1)
+          # A DaemonSet's pod on a node that's out of service (taint
+          # node.kubernetes.io/out-of-service) stays Pending until the node is back.
+          unless on (namespace, pod)
+          (
+            max by (namespace, pod, node) (kube_pod_info{cluster="labk3s"})
+            * on (node) group_left ()
+            max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})
+          )
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200

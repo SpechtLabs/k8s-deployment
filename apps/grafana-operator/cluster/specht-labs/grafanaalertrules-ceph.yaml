@@ -575,7 +575,15 @@ spec:
           type: prometheus
           uid: mimir-homelab
         editorMode: code
-        expr: count(kube_node_info{cluster="labk3s"}) - (sum(csi_liveness{cluster="labk3s", job="ceph-csi-rbd/nodeplugin"}) or vector(0))
+        # Nodes that should run a node plugin: not those tainted
+        # node.kubernetes.io/out-of-service (down on purpose).
+        expr: |-
+          count(
+            max by (node) (kube_node_info{cluster="labk3s"})
+            unless on (node)
+            max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})
+          )
+          - (sum(csi_liveness{cluster="labk3s", job="ceph-csi-rbd/nodeplugin"}) or vector(0))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
