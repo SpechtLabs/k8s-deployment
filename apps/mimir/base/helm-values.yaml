@@ -296,7 +296,8 @@ mimir:
 # that day's relabeling and rollouts held 359k in memory until the next head
 # compaction (80% of 450k); the ingesters used 1.4Gi at ~3.9KB a series, so 600k
 # needs ~2.3Gi of the 4Gi. Raise their memory before going higher. The alert
-# lgtm-mimir-tenant-series-limit fires at 80%. If rejections recur with fewer active series, check the
+# lgtm-mimir-tenant-series-limit fires at 80%. If rejections recur with fewer
+# active series, check the
 # ingester ring for a stale member first (it shrinks each ingester's share of
 # the limit).
 runtimeConfig:

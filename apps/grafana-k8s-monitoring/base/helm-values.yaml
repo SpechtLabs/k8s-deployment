@@ -102,6 +102,20 @@ autoInstrumentation:
   destinations: [selfhosted-mimir]
   beyla:
     deliverTracesToApplicationObservability: true
+    config:
+      data:
+        discovery:
+          # Setting exclude_instrument replaces the chart's default, so the
+          # first entry repeats it (no self-instrumentation of the collectors).
+          # Pyroscope: its metastore's raft loop runs under one long-lived
+          # context, and Beyla picked up its OpenTelemetry spans into a single
+          # trace that grew past 60MB; Tempo refused it as trace_too_large,
+          # ~100k spans a day (2026-11-29). Pyroscope has its own metrics and
+          # dashboard; nothing used Beyla's for it.
+          exclude_instrument:
+            - exe_path: "{*alloy*,*otelcol*,*beyla*}"
+            - k8s_namespace: lgtm
+              k8s_pod_name: "pyroscope-*"
     resources:                    # beyla DaemonSet container; peaks ~800Mi on this node set
       requests:
         cpu: 100m
