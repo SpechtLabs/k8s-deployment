@@ -20,4 +20,4 @@ cortex_limits_overrides{limit_name="max_global_series_per_user"}
 
 ## Loki's limits
 
-`loki.limits_config` in `apps/loki/base/helm-values.yaml` (`ingestion_rate_mb`, `per_stream_rate_limit`, `max_global_streams_per_user`, ...). A change rewrites Loki's config, and the config checksum restarts every Loki pod, **all three ingester zones at once**. Pushes fail for the minute or two they replay their WALs; Alloy retries, so on 2026-11-29 nothing was lost, but do it when a short gap in logs doesn't matter.
+`loki.limits_config` in `apps/loki/base/helm-values.yaml` (`ingestion_rate_mb`, `per_stream_rate_limit`, `max_global_streams_per_user`, ...). A change rewrites Loki's config and restarts its pods; the rollout-operator takes the ingester zones one at a time, so writes keep a quorum throughout.

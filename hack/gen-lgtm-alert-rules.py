@@ -22,6 +22,10 @@ import textwrap
 RUNBOOK = "https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#"
 DS = "mimir-spechtlabs"
 C = 'cluster="specht-labs", namespace="lgtm"'
+# The stack plus Redpanda, Tempo's Kafka (own namespace), for the rules on
+# workloads and memory.
+CW = 'cluster="specht-labs", namespace=~"lgtm|redpanda"'
+RP = 'cluster="specht-labs", namespace="redpanda", job="redpanda"'
 OUT = sys.argv[1] if len(sys.argv) > 1 else "apps/grafana-operator/cluster/specht-labs/grafanaalertrules-lgtm.yaml"
 DOC = "docs/observability/docs/reference/alerts-and-slos.md"
 TABLE = []  # (uid, title, severity, for, condition)
@@ -116,27 +120,29 @@ def add(*a, **k):
 add("lgtm-workload-degraded", "LGTM — workload missing replicas", "warning", "lgtm", "15m",
     f"""
     # Desired minus available (Deployments) or ready (StatefulSets), per workload.
-    (max by (deployment) (kube_deployment_spec_replicas{{{C}}})
-      - max by (deployment) (kube_deployment_status_replicas_available{{{C}}}))
+    (max by (namespace, deployment) (kube_deployment_spec_replicas{{{CW}}})
+      - max by (namespace, deployment) (kube_deployment_status_replicas_available{{{CW}}}))
     or
-    (max by (statefulset) (kube_statefulset_replicas{{{C}}})
-      - max by (statefulset) (kube_statefulset_status_replicas_ready{{{C}}}))
+    (max by (namespace, statefulset) (kube_statefulset_replicas{{{CW}}})
+      - max by (namespace, statefulset) (kube_statefulset_status_replicas_ready{{{CW}}}))
     """, "gt", 0,
     "{{ or $labels.deployment $labels.statefulset }} has {{ $values.A }} replica(s) fewer than it wants",
-    """A Mimir, Loki, Tempo or Pyroscope workload in lgtm has had fewer ready replicas
-    than desired for 15m: a pod that won't schedule, crash-loops or fails readiness. The
-    ingesters are zone-aware RF3, so one zone down still writes; two don't. Caches
+    """A Mimir, Loki, Tempo, Pyroscope (lgtm) or Redpanda workload has had fewer
+    ready replicas than desired for 15m: a pod that won't schedule, crash-loops or
+    fails readiness. Mimir's and Loki's ingesters are zone-aware RF3 and Redpanda keeps
+    every partition on all three brokers, so one down still writes; two don't. Caches
     (*-cache) degrade queries only.""")
 
 add("lgtm-memory-near-limit", "LGTM — pod near its memory limit", "warning", "lgtm", "15m",
     f"""
-    max by (pod, container) (container_memory_working_set_bytes{{{C}, container!=""}})
-      / max by (pod, container) (kube_pod_container_resource_limits{{{C}, resource="memory"}})
+    max by (pod, container) (container_memory_working_set_bytes{{{CW}, container!=""}})
+      / max by (pod, container) (kube_pod_container_resource_limits{{{CW}, resource="memory"}})
     """, "gt", 0.9,
     "{{ $labels.pod }} ({{ $labels.container }}) uses {{ humanizePercentage $values.A }} of its memory limit",
-    """Working set above 90% of the limit for 15m. Every lgtm pod has a hard memory
-    limit so a burst OOM-kills that pod and not the node; this is the warning before
-    that kill. Ingesters grow with series (Mimir), streams (Loki) or live traces (Tempo).""")
+    """Working set above 90% of the limit for 15m. Every lgtm and Redpanda pod has a
+    hard memory limit so a burst OOM-kills that pod and not the node; this is the
+    warning before that kill. Ingesters grow with series (Mimir) or streams (Loki),
+    Tempo's live-stores with live traces, block-builders with the block they build.""")
 
 add("lgtm-object-storage-errors", "LGTM — object storage errors", "warning", "lgtm", "15m",
     f"""
@@ -285,30 +291,76 @@ add("lgtm-tempo-discarding-spans", "Tempo — discarding spans", "warning", "tem
     that never ends), live_traces_exceeded (max_traces_per_user), rate limits. These
     spans are lost.""")
 
-add("lgtm-tempo-flush-failing", "Tempo — ingesters failing to flush", "warning", "tempo", "5m",
+add("lgtm-tempo-kafka-produce-failing", "Tempo — spans not written to Kafka", "critical", "tempo", "5m",
     f"""
-    sum by (pod) (increase(tempo_ingester_flush_failed_retries_total{{{C}}}[1h]))
-    """, "gt", 2,
-    "{{ $labels.pod }} failed to flush traces {{ $values.A }} times in the last hour",
-    """Blocks stay on the ingester (and its WAL) until a flush to object storage
-    succeeds.""")
+    sum(rate(tempo_distributor_produce_failures_total{{{C}, reason!="cancelled-before-producing"}}[5m]))
+      / sum(rate(tempo_distributor_produce_records_total{{{C}}}[5m]))
+    """, "gt", 0.05,
+    "{{ humanizePercentage $values.A }} of Tempo's writes to Kafka fail",
+    """Distributors write every push to the tempo-traces topic on Redpanda. A failed
+    write is a failed push: the sender retries, then drops the spans. Redpanda down
+    or without a leader for a partition, or the topic missing.""")
 
-add("lgtm-tempo-compactions-failing", "Tempo — compactions failing", "warning", "tempo", "5m",
+add("lgtm-tempo-block-builder-lag", "Tempo — block-builders falling behind", "warning", "tempo", "5m",
     f"""
-    sum(increase(tempodb_compaction_errors_total{{{C}}}[1h]))
-    """, "gt", 2,
-    "Tempo's compactor failed {{ $values.A }} compactions in the last hour",
-    """Without compaction the blocklist grows: searches read more blocks, and
-    retention isn't applied.""")
+    max by (partition) (avg_over_time(tempo_ingest_group_partition_lag_seconds{{{C}, container="block-builder"}}[6m]))
+    """, "gt", 300,
+    "Tempo's block-builder is {{ humanizeDuration $values.A }} behind on partition {{ $labels.partition }}",
+    """Block-builders turn the topic into blocks in the bucket. Behind, new traces
+    reach long-term storage late, and past Redpanda's retention (4h) they're lost.""")
+
+add("lgtm-tempo-live-store-lag", "Tempo — live-stores falling behind", "warning", "tempo", "5m",
+    f"""
+    max by (partition) (avg_over_time(tempo_ingest_group_partition_lag_seconds{{{C}, container="live-store"}}[6m]))
+    """, "gt", 300,
+    "Tempo's live-store is {{ humanizeDuration $values.A }} behind on partition {{ $labels.partition }}",
+    """Live-stores serve the traces of the last minutes. Behind, recent traces don't
+    show up in searches yet; nothing is lost.""")
+
+add("lgtm-tempo-generator-lag", "Tempo — metrics-generator falling behind", "warning", "tempo", "5m",
+    f"""
+    max by (partition) (tempo_ingest_group_partition_lag_seconds{{{C}, container="metrics-generator"}})
+    """, "gt", 900,
+    "Tempo's metrics-generator is {{ humanizeDuration $values.A }} behind on partition {{ $labels.partition }}",
+    """The metrics-generator reads the topic to compute span metrics and service
+    graphs. Behind, those metrics arrive late and Mimir may reject them as too old.""")
+
+add("lgtm-tempo-partitions-unowned", "Tempo — Kafka partitions without a consumer", "critical", "tempo", "10m",
+    f"""
+    # Active partitions in the live-store partition ring, minus those a live-store
+    # (or a block-builder) owns.
+    max(tempo_partition_ring_partitions{{{C}, name="livestore-partitions", state=~"Active|Inactive"}})
+    - min(
+        count(count by (partition) (tempo_live_store_partition_owned{{{C}}}))
+        or vector(0)
+      )
+    or
+    max(tempo_partition_ring_partitions{{{C}, name="livestore-partitions", state=~"Active|Inactive"}})
+    - (sum(tempo_block_builder_owned_partitions{{{C}}}) or vector(0))
+    """, "gt", 0,
+    "{{ $values.A }} tempo-traces partition(s) have no live-store or block-builder",
+    """One block-builder and one live-store per partition (3). A partition without
+    its block-builder never reaches the bucket; without its live-store its recent
+    traces can't be queried. Usually a pod that's down.""")
+
+add("lgtm-tempo-backend-jobs-failing", "Tempo — compaction jobs failing", "warning", "tempo", "15m",
+    f"""
+    sum(increase(tempo_backend_scheduler_jobs_failed_total{{{C}}}[30m]))
+      / sum(increase(tempo_backend_scheduler_jobs_created_total{{{C}}}[30m]))
+    """, "gt", 0.05,
+    "{{ humanizePercentage $values.A }} of Tempo's backend jobs fail",
+    """The backend-scheduler hands compaction and retention jobs to the
+    backend-worker (Tempo 2's compactor). Failing, the blocklist grows: searches
+    read more blocks, and retention isn't applied.""")
 
 add("lgtm-tempo-polls-failing", "Tempo — blocklist polls failing", "warning", "tempo", "5m",
     f"""
     sum(increase(tempodb_blocklist_poll_errors_total{{{C}}}[1h]))
     """, "gt", 2,
     "Tempo failed to poll the blocklist {{ $values.A }} times in the last hour",
-    """Queriers and the compactor list the bucket to know which blocks exist. A
-    failing poll leaves them on a stale list: new traces aren't found, compaction
-    stalls.""")
+    """Queriers and the backend-scheduler list the bucket to know which blocks
+    exist. A failing poll leaves them on a stale list: new traces aren't found,
+    compaction stalls.""")
 
 add("lgtm-tempo-generator-write-failing", "Tempo — span metrics not written", "warning", "tempo", "15m",
     f"""
@@ -319,6 +371,34 @@ add("lgtm-tempo-generator-write-failing", "Tempo — span metrics not written", 
     """The metrics-generator remote-writes service graphs and span RED metrics to
     Mimir (spechtlabs). Failing samples are lost: service graphs and the knowledge
     graph go stale.""")
+
+# --- Redpanda (Tempo's Kafka) -----------------------------------------------------------
+
+add("lgtm-redpanda-unavailable-partitions", "Redpanda — partitions without a leader", "critical", "redpanda", "5m",
+    f"""
+    max(redpanda_cluster_unavailable_partitions{{{RP}}})
+    """, "gt", 0,
+    "{{ $values.A }} Redpanda partition(s) have no leader",
+    """A partition without a leader takes no writes: Tempo's distributors fail their
+    pushes for it. Needs two of the three brokers up.""")
+
+add("lgtm-redpanda-under-replicated", "Redpanda — partitions under-replicated", "warning", "redpanda", "15m",
+    f"""
+    max(redpanda_kafka_under_replicated_replicas{{{RP}}})
+    """, "gt", 0,
+    "Redpanda has {{ $values.A }} under-replicated replica(s)",
+    """Some partition has fewer than its three replicas in sync, usually a broker that
+    is down or catching up. One more broker lost and that partition stops taking
+    writes.""")
+
+add("lgtm-redpanda-disk-low", "Redpanda — disk space low", "warning", "redpanda", "15m",
+    f"""
+    max(redpanda_storage_disk_free_space_alert{{{RP}}})
+    """, "gt", 0,
+    "A Redpanda broker is low on disk",
+    """Redpanda's own disk alert (1 low, 2 degraded: it stops taking writes). The
+    20Gi volumes hold 4h of tempo-traces; a consumer stuck long enough fills them
+    only if retention is raised.""")
 
 # --- Pyroscope -----------------------------------------------------------------------
 

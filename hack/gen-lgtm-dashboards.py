@@ -59,6 +59,8 @@ SOURCES = {
             "mimir-top-tenants", "mimir-rollout-progress",
             "mimir-config", "mimir-overrides",
         ],
+        # Classic architecture: no Kafka ingest storage, so no Kafka panels.
+        "drop_title": r"(?i)kafka",
     },
     "loki": {
         "repo": "grafana/loki",
@@ -78,22 +80,48 @@ SOURCES = {
     },
     "tempo": {
         "repo": "grafana/tempo",
-        "ref": "v2.9.0",
+        "ref": "v3.1.1",
         "dir": "operations/tempo-mixin-compiled/dashboards",
         "rules": None,
         "job_prefix": "tempo-",
-        # backendwork and block-builder are Tempo 3 components. No memcached.
-        "drop": r'container=~"memcached"',
+        # No memcached. Service graph is left out: it charts the span metrics
+        # Grafana's own app (Application Observability) already shows. Also
+        # gone: redaction jobs (not used), the
+        # metrics-generator's push path (it reads Kafka in Tempo 3), and
+        # serverless/external querier endpoints. Rollout progress is all built
+        # on Grafana's internal gateway (cortex-gw) and comes out empty.
+        "drop": "|".join([
+            r'container=~"memcached"|tempo_memcache_',
+            r"REDACTION|redaction_|PushSpans|metrics_generator_pushes|external_endpoint",
+        ]),
         "files": [
             "tempo-operational", "tempo-reads", "tempo-writes", "tempo-resources",
-            "tempo-tenants", "tempo-rollout-progress",
+            "tempo-tenants", "tempo-block-builder",
+            "tempo-livestore", "tempo-backendwork",
         ],
     },
+    # Redpanda, the Kafka-compatible broker of Tempo's write path. Its own
+    # self-hosted dashboard, scoped to job="redpanda" (it selects by instance
+    # only), pinned to a commit of redpanda-data/observability.
+    "redpanda": {
+        "repo": "redpanda-data/observability",
+        "ref": "a893cc87dc4f0d4e2a0231912542d724c7314d93",
+        "dir": "grafana-dashboards",
+        "rules": None,
+        "job_prefix": "",
+        "files": ["Redpanda-Default-Dashboard"],
+        "rename": {"Redpanda-Default-Dashboard": "redpanda-overview"},
+    },
 }
+
+UIDS = {"redpanda-overview": "redpanda-overview"}
 
 TITLES = {  # upstream titles that don't name the system
     "tempo-operational": "Tempo / Operational",
     "tempo-rollout-progress": "Tempo / Rollout progress",
+    "redpanda-overview": "Redpanda / Overview",
+    "tempo-backendwork": "Tempo / Backend work",
+    "tempo-livestore": "Tempo / Live-store",
 }
 
 # kubernetes-mixin rules the Loki dashboards read; nothing records them here.
@@ -115,10 +143,10 @@ DROP = re.compile("|".join([
     # Mimir's HA tracker: no HA Prometheus pairs send here.
     r"distributor-hatracker|cortex_distributor_deduped_samples",
     r"bloom|loki_(bigtable|gcs|dynamo|azure_blob|consul|swift|cassandra)_|loki_boltdb_shipper_request",
-    r"tempo_distributor_(produce|kafka)|block-builder|backend-(scheduler|worker)|partition-reader",
+    r"partition-reader",
     r"kubelet_container_log_filesystem_used_bytes|node_disk_(written|read)_bytes_total",
 ]))
-DROP_TITLE = re.compile(r"(?i)kafka|\bruler\b|alertmanager|autoscal|vulture|bad words|envoy|ephemeral storage")
+DROP_TITLE = re.compile(r"(?i)\bruler\b|alertmanager|autoscal|vulture|bad words|envoy|ephemeral storage")
 
 DATASOURCES = {  # datasource variable type -> (text, uid, regex)
     "prometheus": ("Mimir (spechtlabs)", "mimir-spechtlabs", r"/^Mimir \(spechtlabs\)$/"),
@@ -181,6 +209,42 @@ def rewrite(expr, system, rules, prefix):
         # data-tempo-ingester-zone-a-0), not just the component.
         expr = expr.replace('pod=~"$component', f'pod=~"{prefix}$component')
         expr = expr.replace('persistentvolumeclaim=~"$component', f'persistentvolumeclaim=~".*{prefix}$component')
+    # Tempo's live-store dashboard reads a Grafana-internal rule: CPU used over
+    # CPU requested, per container.
+    expr = re.sub(
+        r"container:cpu_utilisation:ratio\{([^{}]*)\}",
+        r'(sum by (cluster, namespace, pod, container) (rate(container_cpu_usage_seconds_total{\1}[$__rate_interval]))'
+        r' / max by (cluster, namespace, pod, container) (kube_pod_container_resource_requests{\1, resource="cpu"}))',
+        expr)
+    if system == "tempo":
+        # Our live-stores aren't zone-aware: pods tempo-live-store-N, consumer
+        # group tempo-live-store.
+        expr = expr.replace("live-store-zone", "live-store")
+        expr = expr.replace("live-store-.*", "live-store.*")
+        expr = expr.replace('group=~"live-store.*"', 'group=~".*live-store.*"')
+        # Tempo 2's compactor panels: in Tempo 3 the backend-worker compacts,
+        # applies retention and polls the blocklist, with the same metrics.
+        expr = expr.replace("/tempo-compactor", "/tempo-backend-worker")
+        expr = expr.replace('container=~"compactor"', 'container=~"backend-worker"')
+    if system == "redpanda":
+        # Scope every Redpanda series to the broker scrape (the dashboard
+        # selects by instance only; some panels name a bare metric). Metric
+        # names only: not label names (redpanda_request="produce") nor the
+        # label lists of by (...), on (...) and friends.
+        lists = []
+
+        def hide(m):
+            lists.append(m.group(0))
+            return f"\x00{len(lists) - 1}\x00"
+        expr = re.sub(r"\b(by|without|on|ignoring|group_left|group_right)\s*\([^()]*\)", hide, expr)
+
+        def scope(m):
+            inner = (m.group(2) or "{}")[1:-1].strip()
+            return m.group(1) + "{" + ", ".join(x for x in ('job="redpanda"', inner) if x) + "}"
+        expr = re.sub(r"(?<![\w{,])\b(redpanda_[a-z0-9_]+)(?!\s*(?:=|!=|=~|!~))(\{[^{}]*\})?", scope, expr)
+        expr = re.sub(r"\x00(\d+)\x00", lambda m: lists[int(m.group(1))], expr)
+        expr = expr.replace("label_values(instance)", 'label_values(redpanda_application_uptime_seconds_total{job="redpanda"}, instance)')
+        expr = expr.replace("label_values(shard)", 'label_values(redpanda_application_uptime_seconds_total{job="redpanda"}, shard)')
     # Tempo 2.9 names its memberlist health gauge like this.
     expr = expr.replace("gauge_memberlist_health_score", "tempo_memberlist_client_cluster_node_health_score")
     # Mimir's slow-queries panel selects logs by a name label; streams here
@@ -203,18 +267,22 @@ def walk_targets(panel, fn):
                 t[k] = fn(t[k])
 
 
-def prune(panels, extra=None):
+def prune(panels, extra=None, extra_title=None):
     """Drop targets on components that don't run here; drop panels left empty."""
+    def dropped(p):
+        t = p.get("title") or ""
+        return DROP_TITLE.search(t) or (extra_title and re.search(extra_title, t))
+
     out = []
     for p in panels:
         if p.get("type") == "row":
-            if DROP_TITLE.search(p.get("title", "")):
+            if dropped(p):
                 continue
             if "panels" in p:
-                p["panels"] = prune(p["panels"], extra)
+                p["panels"] = prune(p["panels"], extra, extra_title)
             out.append(p)
             continue
-        if DROP_TITLE.search(p.get("title", "")):
+        if dropped(p):
             continue
         ts = p.get("targets")
         if ts:
@@ -247,22 +315,28 @@ def no_ruler(expr):
     return re.sub(r"\s*\+\s*sum\(rate\(cortex_prometheus_rule_evaluations_total\{[^}]*\}\[\$__rate_interval\]\)\)", "", expr)
 
 
-def adapt(d, system, stem, rules, prefix, extra=None):
+def adapt(d, system, stem, rules, prefix, extra=None, extra_title=None):
     legacy = [x for r in (d.get("rows") or []) for x in r.get("panels", [])]
     for p in all_panels(d.get("panels", []) + legacy):
         walk_targets(p, no_ruler)
     if "panels" in d:
-        d["panels"] = prune(d["panels"], extra)
+        d["panels"] = prune(d["panels"], extra, extra_title)
     # Older mixins (Mimir's, Loki's) use the legacy rows[].panels[] layout. A
     # row left with only its explanatory text panel goes too.
     if d.get("rows"):
         for r in d["rows"]:
-            r["panels"] = prune(r.get("panels", []), extra) if not DROP_TITLE.search(r.get("title", "")) else []
+            title = r.get("title") or ""
+            gone = DROP_TITLE.search(title) or (extra_title and re.search(extra_title, title))
+            r["panels"] = [] if gone else prune(r.get("panels", []), extra, extra_title)
         d["rows"] = [r for r in d["rows"] if any(p.get("type") != "text" for p in r["panels"])]
     legacy = [x for r in (d.get("rows") or []) for x in r["panels"]]
     for p in all_panels(d.get("panels", []) + legacy):
         walk_targets(p, lambda e: rewrite(e, system, rules, prefix))
     for v in d.get("templating", {}).get("list", []):
+        if system == "redpanda" and v.get("name") in ("node", "node_shard"):
+            # No default upstream: start on every broker / shard.
+            v["includeAll"] = True
+            v["current"] = {"selected": True, "text": "All", "value": "$__all"}
         if v.get("type") == "datasource" and v.get("query") in DATASOURCES:
             text, uid, regex = DATASOURCES[v["query"]]
             v["current"] = {"selected": True, "text": text, "value": uid}
@@ -281,7 +355,7 @@ def adapt(d, system, stem, rules, prefix, extra=None):
             v["query"]["query"] = rewrite(v["query"]["query"], system, rules, prefix)
         if isinstance(v.get("definition"), str):
             v["definition"] = rewrite(v["definition"], system, rules, prefix)
-    d["uid"] = d.get("uid") or f"{stem}"[:40]
+    d["uid"] = UIDS.get(stem) or d.get("uid") or f"{stem}"[:40]
     # Loki's mixin uses bare words (reads, logs, operational): uids are unique
     # across the Grafana stack, and nothing links to these by uid.
     if system == "loki" and not d["uid"].startswith("loki-"):
@@ -460,9 +534,10 @@ def main():
         for f in os.listdir(f"{OUT}/{system}"):
             if f.endswith(".json"):
                 os.remove(f"{OUT}/{system}/{f}")
-        for stem in src["files"]:
-            d = json.loads(fetch(src["repo"], src["ref"], f"{src['dir']}/{stem}.json"))
-            d, left = adapt(d, system, stem, rules, src["job_prefix"], src.get("drop"))
+        for upstream in src["files"]:
+            stem = src.get("rename", {}).get(upstream, upstream)
+            d = json.loads(fetch(src["repo"], src["ref"], f"{src['dir']}/{upstream}.json"))
+            d, left = adapt(d, system, stem, rules, src["job_prefix"], src.get("drop"), src.get("drop_title"))
             if left:
                 print(f"  {system}/{stem}: recording rules left: {left}")
             write(f"{OUT}/{system}/{stem}.json", d)

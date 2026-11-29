@@ -21,4 +21,4 @@ curl -s -H 'X-Scope-OrgID: spechtlabs' -G localhost:13200/api/search \
 
 Tenants: `spechtlabs`, `homelab`, `hass`, `hass-schiltach`. The stack's own metrics are in `spechtlabs`.
 
-Ring and status pages are on the components themselves: Mimir's on `svc/mimir-distributor` port 8080 (`/ingester/ring`, `/store-gateway/ring`, `/compactor/ring`, `/runtime_config`), Loki's on `svc/loki-distributor` port 3100 (`/ring`), Tempo's on `svc/tempo-distributor` port 3200 (`/ingester/ring`).
+Ring and status pages are on the components themselves: Mimir's on `svc/mimir-distributor` port 8080 (`/ingester/ring`, `/store-gateway/ring`, `/compactor/ring`, `/runtime_config`), Loki's on `svc/loki-distributor` port 3100 (`/ring`), Tempo's on `svc/tempo-distributor` port 3200 (`/live-store/ring`, `/partition-ring`). Redpanda answers through `rpk` in any broker: `kubectl -n redpanda exec redpanda-0 -c redpanda -- rpk cluster health`.

@@ -11,7 +11,7 @@ The dashboard script needs network access (it downloads the mixins from GitHub) 
 
 ## After a chart or version bump
 
-Point `SOURCES` in `hack/gen-lgtm-dashboards.py` at the new tag (`ref`: `mimir-distributed-<chart version>` for Mimir, `v<version>` for Loki and Tempo) and regenerate. Then check that every panel query still works, because new mixin versions bring new recording rules and new metric names. The generator prints any recording rule it couldn't inline. To run all panel queries against Mimir, port-forward the query-frontend ([Query a tenant](query-a-tenant.md)) and evaluate each `expr` with the variables filled in; on 2026-11-29 that found the panels to drop and the rewrites the script now does.
+Point `SOURCES` in `hack/gen-lgtm-dashboards.py` at the new tag (`ref`: `mimir-distributed-<chart version>` for Mimir, `v<version>` for Loki and Tempo, a commit of redpanda-data/observability for Redpanda) and regenerate. Then check that every panel query still works, because new mixin versions bring new recording rules and new metric names. The generator prints any recording rule it couldn't inline. To run all panel queries against Mimir, port-forward the query-frontend ([Query a tenant](query-a-tenant.md)) and evaluate each `expr` with the variables filled in; on 2026-11-29 that found the panels to drop and the rewrites the script now does.
 
 ## Adding a rule
 

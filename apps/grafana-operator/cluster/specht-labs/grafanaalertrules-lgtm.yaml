@@ -30,7 +30,7 @@ spec:
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-workload-degraded
       summary: '{{ or $labels.deployment $labels.statefulset }} has {{ $values.A }} replica(s) fewer than it wants'
-      description: 'A Mimir, Loki, Tempo or Pyroscope workload in lgtm has had fewer ready replicas than desired for 15m: a pod that won''t schedule, crash-loops or fails readiness. The ingesters are zone-aware RF3, so one zone down still writes; two don''t. Caches (*-cache) degrade queries only.'
+      description: 'A Mimir, Loki, Tempo, Pyroscope (lgtm) or Redpanda workload has had fewer ready replicas than desired for 15m: a pod that won''t schedule, crash-loops or fails readiness. Mimir''s and Loki''s ingesters are zone-aware RF3 and Redpanda keeps every partition on all three brokers, so one down still writes; two don''t. Caches (*-cache) degrade queries only.'
     data:
     - refId: A
       relativeTimeRange:
@@ -44,11 +44,11 @@ spec:
         editorMode: code
         expr: |-
           # Desired minus available (Deployments) or ready (StatefulSets), per workload.
-          (max by (deployment) (kube_deployment_spec_replicas{cluster="specht-labs", namespace="lgtm"})
-            - max by (deployment) (kube_deployment_status_replicas_available{cluster="specht-labs", namespace="lgtm"}))
+          (max by (namespace, deployment) (kube_deployment_spec_replicas{cluster="specht-labs", namespace=~"lgtm|redpanda"})
+            - max by (namespace, deployment) (kube_deployment_status_replicas_available{cluster="specht-labs", namespace=~"lgtm|redpanda"}))
           or
-          (max by (statefulset) (kube_statefulset_replicas{cluster="specht-labs", namespace="lgtm"})
-            - max by (statefulset) (kube_statefulset_status_replicas_ready{cluster="specht-labs", namespace="lgtm"}))
+          (max by (namespace, statefulset) (kube_statefulset_replicas{cluster="specht-labs", namespace=~"lgtm|redpanda"})
+            - max by (namespace, statefulset) (kube_statefulset_status_replicas_ready{cluster="specht-labs", namespace=~"lgtm|redpanda"}))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -94,7 +94,7 @@ spec:
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-memory-near-limit
       summary: '{{ $labels.pod }} ({{ $labels.container }}) uses {{ humanizePercentage $values.A }} of its memory limit'
-      description: 'Working set above 90% of the limit for 15m. Every lgtm pod has a hard memory limit so a burst OOM-kills that pod and not the node; this is the warning before that kill. Ingesters grow with series (Mimir), streams (Loki) or live traces (Tempo).'
+      description: 'Working set above 90% of the limit for 15m. Every lgtm and Redpanda pod has a hard memory limit so a burst OOM-kills that pod and not the node; this is the warning before that kill. Ingesters grow with series (Mimir) or streams (Loki), Tempo''s live-stores with live traces, block-builders with the block they build.'
     data:
     - refId: A
       relativeTimeRange:
@@ -107,8 +107,8 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          max by (pod, container) (container_memory_working_set_bytes{cluster="specht-labs", namespace="lgtm", container!=""})
-            / max by (pod, container) (kube_pod_container_resource_limits{cluster="specht-labs", namespace="lgtm", resource="memory"})
+          max by (pod, container) (container_memory_working_set_bytes{cluster="specht-labs", namespace=~"lgtm|redpanda", container!=""})
+            / max by (pod, container) (kube_pod_container_resource_limits{cluster="specht-labs", namespace=~"lgtm|redpanda", resource="memory"})
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -929,21 +929,21 @@ spec:
             type: last
             params: []
         refId: B
-  - uid: lgtm-tempo-flush-failing
-    title: Tempo — ingesters failing to flush
+  - uid: lgtm-tempo-kafka-produce-failing
+    title: Tempo — spans not written to Kafka
     condition: B
     for: 5m
     noDataState: OK
     execErrState: Error
     labels:
-      severity: warning
+      severity: critical
       service: tempo
       category: health
       cluster: specht-labs
     annotations:
-      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-flush-failing
-      summary: '{{ $labels.pod }} failed to flush traces {{ $values.A }} times in the last hour'
-      description: 'Blocks stay on the ingester (and its WAL) until a flush to object storage succeeds.'
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-kafka-produce-failing
+      summary: '{{ humanizePercentage $values.A }} of Tempo''s writes to Kafka fail'
+      description: 'Distributors write every push to the tempo-traces topic on Redpanda. A failed write is a failed push: the sender retries, then drops the spans. Redpanda down or without a leader for a partition, or the topic missing.'
     data:
     - refId: A
       relativeTimeRange:
@@ -956,7 +956,8 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          sum by (pod) (increase(tempo_ingester_flush_failed_retries_total{cluster="specht-labs", namespace="lgtm"}[1h]))
+          sum(rate(tempo_distributor_produce_failures_total{cluster="specht-labs", namespace="lgtm", reason!="cancelled-before-producing"}[5m]))
+            / sum(rate(tempo_distributor_produce_records_total{cluster="specht-labs", namespace="lgtm"}[5m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -978,7 +979,7 @@ spec:
           evaluator:
             type: gt
             params:
-            - 2
+            - 0.05
           operator:
             type: and
           query:
@@ -988,8 +989,8 @@ spec:
             type: last
             params: []
         refId: B
-  - uid: lgtm-tempo-compactions-failing
-    title: Tempo — compactions failing
+  - uid: lgtm-tempo-block-builder-lag
+    title: Tempo — block-builders falling behind
     condition: B
     for: 5m
     noDataState: OK
@@ -1000,9 +1001,9 @@ spec:
       category: health
       cluster: specht-labs
     annotations:
-      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-compactions-failing
-      summary: 'Tempo''s compactor failed {{ $values.A }} compactions in the last hour'
-      description: 'Without compaction the blocklist grows: searches read more blocks, and retention isn''t applied.'
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-block-builder-lag
+      summary: 'Tempo''s block-builder is {{ humanizeDuration $values.A }} behind on partition {{ $labels.partition }}'
+      description: 'Block-builders turn the topic into blocks in the bucket. Behind, new traces reach long-term storage late, and past Redpanda''s retention (4h) they''re lost.'
     data:
     - refId: A
       relativeTimeRange:
@@ -1015,7 +1016,7 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          sum(increase(tempodb_compaction_errors_total{cluster="specht-labs", namespace="lgtm"}[1h]))
+          max by (partition) (avg_over_time(tempo_ingest_group_partition_lag_seconds{cluster="specht-labs", namespace="lgtm", container="block-builder"}[6m]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -1037,7 +1038,253 @@ spec:
           evaluator:
             type: gt
             params:
-            - 2
+            - 300
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-tempo-live-store-lag
+    title: Tempo — live-stores falling behind
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: tempo
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-live-store-lag
+      summary: 'Tempo''s live-store is {{ humanizeDuration $values.A }} behind on partition {{ $labels.partition }}'
+      description: 'Live-stores serve the traces of the last minutes. Behind, recent traces don''t show up in searches yet; nothing is lost.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max by (partition) (avg_over_time(tempo_ingest_group_partition_lag_seconds{cluster="specht-labs", namespace="lgtm", container="live-store"}[6m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 300
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-tempo-generator-lag
+    title: Tempo — metrics-generator falling behind
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: tempo
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-generator-lag
+      summary: 'Tempo''s metrics-generator is {{ humanizeDuration $values.A }} behind on partition {{ $labels.partition }}'
+      description: 'The metrics-generator reads the topic to compute span metrics and service graphs. Behind, those metrics arrive late and Mimir may reject them as too old.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max by (partition) (tempo_ingest_group_partition_lag_seconds{cluster="specht-labs", namespace="lgtm", container="metrics-generator"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 900
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-tempo-partitions-unowned
+    title: Tempo — Kafka partitions without a consumer
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: tempo
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-partitions-unowned
+      summary: '{{ $values.A }} tempo-traces partition(s) have no live-store or block-builder'
+      description: 'One block-builder and one live-store per partition (3). A partition without its block-builder never reaches the bucket; without its live-store its recent traces can''t be queried. Usually a pod that''s down.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Active partitions in the live-store partition ring, minus those a live-store
+          # (or a block-builder) owns.
+          max(tempo_partition_ring_partitions{cluster="specht-labs", namespace="lgtm", name="livestore-partitions", state=~"Active|Inactive"})
+          - min(
+              count(count by (partition) (tempo_live_store_partition_owned{cluster="specht-labs", namespace="lgtm"}))
+              or vector(0)
+            )
+          or
+          max(tempo_partition_ring_partitions{cluster="specht-labs", namespace="lgtm", name="livestore-partitions", state=~"Active|Inactive"})
+          - (sum(tempo_block_builder_owned_partitions{cluster="specht-labs", namespace="lgtm"}) or vector(0))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-tempo-backend-jobs-failing
+    title: Tempo — compaction jobs failing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: tempo
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-backend-jobs-failing
+      summary: '{{ humanizePercentage $values.A }} of Tempo''s backend jobs fail'
+      description: 'The backend-scheduler hands compaction and retention jobs to the backend-worker (Tempo 2''s compactor). Failing, the blocklist grows: searches read more blocks, and retention isn''t applied.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          sum(increase(tempo_backend_scheduler_jobs_failed_total{cluster="specht-labs", namespace="lgtm"}[30m]))
+            / sum(increase(tempo_backend_scheduler_jobs_created_total{cluster="specht-labs", namespace="lgtm"}[30m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.05
           operator:
             type: and
           query:
@@ -1061,7 +1308,7 @@ spec:
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-polls-failing
       summary: 'Tempo failed to poll the blocklist {{ $values.A }} times in the last hour'
-      description: 'Queriers and the compactor list the bucket to know which blocks exist. A failing poll leaves them on a stale list: new traces aren''t found, compaction stalls.'
+      description: 'Queriers and the backend-scheduler list the bucket to know which blocks exist. A failing poll leaves them on a stale list: new traces aren''t found, compaction stalls.'
     data:
     - refId: A
       relativeTimeRange:
@@ -1135,6 +1382,183 @@ spec:
         expr: |-
           sum(rate(prometheus_remote_storage_samples_failed_total{cluster="specht-labs", namespace="lgtm", job="lgtm/tempo-metrics-generator"}[5m]))
           + sum(rate(prometheus_remote_storage_samples_dropped_total{cluster="specht-labs", namespace="lgtm", job="lgtm/tempo-metrics-generator"}[5m]) or vector(0))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-redpanda-unavailable-partitions
+    title: Redpanda — partitions without a leader
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: redpanda
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-redpanda-unavailable-partitions
+      summary: '{{ $values.A }} Redpanda partition(s) have no leader'
+      description: 'A partition without a leader takes no writes: Tempo''s distributors fail their pushes for it. Needs two of the three brokers up.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max(redpanda_cluster_unavailable_partitions{cluster="specht-labs", namespace="redpanda", job="redpanda"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-redpanda-under-replicated
+    title: Redpanda — partitions under-replicated
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: redpanda
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-redpanda-under-replicated
+      summary: 'Redpanda has {{ $values.A }} under-replicated replica(s)'
+      description: 'Some partition has fewer than its three replicas in sync, usually a broker that is down or catching up. One more broker lost and that partition stops taking writes.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max(redpanda_kafka_under_replicated_replicas{cluster="specht-labs", namespace="redpanda", job="redpanda"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lgtm-redpanda-disk-low
+    title: Redpanda — disk space low
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: redpanda
+      category: health
+      cluster: specht-labs
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-redpanda-disk-low
+      summary: 'A Redpanda broker is low on disk'
+      description: 'Redpanda''s own disk alert (1 low, 2 degraded: it stops taking writes). The 20Gi volumes hold 4h of tempo-traces; a consumer stuck long enough fills them only if retention is raised.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max(redpanda_storage_disk_free_space_alert{cluster="specht-labs", namespace="redpanda", job="redpanda"})
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200

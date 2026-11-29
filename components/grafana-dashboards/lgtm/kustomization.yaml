@@ -162,11 +162,26 @@ configMapGenerator:
       disableNameSuffixHash: true
     files:
       - tempo/tempo-tenants.json
-  - name: tempo-rollout-progress-dashboard
+  - name: tempo-block-builder-dashboard
     options:
       disableNameSuffixHash: true
     files:
-      - tempo/tempo-rollout-progress.json
+      - tempo/tempo-block-builder.json
+  - name: tempo-livestore-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - tempo/tempo-livestore.json
+  - name: tempo-backendwork-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - tempo/tempo-backendwork.json
+  - name: redpanda-overview-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - redpanda/redpanda-overview.json
   - name: pyroscope-overview-dashboard
     options:
       disableNameSuffixHash: true

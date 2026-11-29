@@ -21,10 +21,17 @@ Rule group `specht-labs-lgtm` in *Infrastructure › Observability*, evaluated e
 | [Loki — queries failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-loki-query-errors) | `lgtm-loki-query-errors` | warning | > 0.1 | 15m |
 | [Loki — compactor not completing](../how-to/respond-to-an-lgtm-alert.md#lgtm-loki-compactor-stalled) | `lgtm-loki-compactor-stalled` | warning | > 10800 | 15m |
 | [Tempo — discarding spans](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-discarding-spans) | `lgtm-tempo-discarding-spans` | warning | > 0 | 15m |
-| [Tempo — ingesters failing to flush](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-flush-failing) | `lgtm-tempo-flush-failing` | warning | > 2 | 5m |
-| [Tempo — compactions failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-compactions-failing) | `lgtm-tempo-compactions-failing` | warning | > 2 | 5m |
+| [Tempo — spans not written to Kafka](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-kafka-produce-failing) | `lgtm-tempo-kafka-produce-failing` | critical | > 0.05 | 5m |
+| [Tempo — block-builders falling behind](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-block-builder-lag) | `lgtm-tempo-block-builder-lag` | warning | > 300 | 5m |
+| [Tempo — live-stores falling behind](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-live-store-lag) | `lgtm-tempo-live-store-lag` | warning | > 300 | 5m |
+| [Tempo — metrics-generator falling behind](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-generator-lag) | `lgtm-tempo-generator-lag` | warning | > 900 | 5m |
+| [Tempo — Kafka partitions without a consumer](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-partitions-unowned) | `lgtm-tempo-partitions-unowned` | critical | > 0 | 10m |
+| [Tempo — compaction jobs failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-backend-jobs-failing) | `lgtm-tempo-backend-jobs-failing` | warning | > 0.05 | 15m |
 | [Tempo — blocklist polls failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-polls-failing) | `lgtm-tempo-polls-failing` | warning | > 2 | 5m |
 | [Tempo — span metrics not written](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-generator-write-failing) | `lgtm-tempo-generator-write-failing` | warning | > 0 | 15m |
+| [Redpanda — partitions without a leader](../how-to/respond-to-an-lgtm-alert.md#lgtm-redpanda-unavailable-partitions) | `lgtm-redpanda-unavailable-partitions` | critical | > 0 | 5m |
+| [Redpanda — partitions under-replicated](../how-to/respond-to-an-lgtm-alert.md#lgtm-redpanda-under-replicated) | `lgtm-redpanda-under-replicated` | warning | > 0 | 15m |
+| [Redpanda — disk space low](../how-to/respond-to-an-lgtm-alert.md#lgtm-redpanda-disk-low) | `lgtm-redpanda-disk-low` | warning | > 0 | 15m |
 | [Pyroscope — metastore without a leader](../how-to/respond-to-an-lgtm-alert.md#lgtm-pyroscope-no-leader) | `lgtm-pyroscope-no-leader` | warning | < 1 | 10m |
 
 No data counts as OK for all of them: a component that's gone entirely shows up in [lgtm-workload-degraded](../how-to/respond-to-an-lgtm-alert.md#lgtm-workload-degraded) instead.

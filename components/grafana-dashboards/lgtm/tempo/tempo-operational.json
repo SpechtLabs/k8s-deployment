@@ -144,7 +144,7 @@
           "pluginVersion": "11.5.2",
           "targets": [
             {
-              "expr": "rate(go_gc_duration_seconds_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])",
+              "expr": "rate(go_gc_duration_seconds_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])",
               "interval": "",
               "legendFormat": "{{pod}}",
               "refId": "A"
@@ -236,7 +236,7 @@
           "pluginVersion": "11.5.2",
           "targets": [
             {
-              "expr": "go_memstats_heap_inuse_bytes{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}",
+              "expr": "go_memstats_heap_inuse_bytes{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}",
               "interval": "",
               "legendFormat": "{{pod}}",
               "refId": "A"
@@ -328,7 +328,7 @@
           "pluginVersion": "11.5.2",
           "targets": [
             {
-              "expr": "go_goroutines{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}",
+              "expr": "go_goroutines{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}",
               "legendFormat": "{{pod}}",
               "refId": "A"
             }
@@ -808,7 +808,7 @@
       "pluginVersion": "11.5.2",
       "targets": [
         {
-          "expr": "tempodb_work_queue_length{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"} / tempodb_work_queue_max{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}",
+          "expr": "tempodb_work_queue_length{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"} / tempodb_work_queue_max{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}",
           "legendFormat": "{{instance}}",
           "refId": "A"
         }
@@ -899,17 +899,17 @@
       "pluginVersion": "11.5.2",
       "targets": [
         {
-          "expr": "sum(increase(tempodb_compaction_errors_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (job)",
+          "expr": "sum(increase(tempodb_compaction_errors_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (job)",
           "legendFormat": "compaction_err",
           "refId": "B"
         },
         {
-          "expr": "sum(increase(tempodb_retention_errors_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (job)",
+          "expr": "sum(increase(tempodb_retention_errors_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (job)",
           "legendFormat": "retention_err",
           "refId": "C"
         },
         {
-          "expr": "sum(increase(tempodb_blocklist_poll_errors_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (job)",
+          "expr": "sum(increase(tempodb_blocklist_poll_errors_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (job)",
           "legendFormat": "blocklist_err",
           "refId": "D"
         }
@@ -1006,7 +1006,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.99, sum(rate(tempodb_blocklist_poll_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
+          "expr": "histogram_quantile(.99, sum(rate(tempodb_blocklist_poll_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
           "interval": "",
           "legendFormat": ".99",
           "range": true,
@@ -1018,7 +1018,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.9, sum(rate(tempodb_blocklist_poll_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
+          "expr": "histogram_quantile(.9, sum(rate(tempodb_blocklist_poll_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
           "legendFormat": ".9",
           "range": true,
           "refId": "B"
@@ -1029,7 +1029,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.5, sum(rate(tempodb_blocklist_poll_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
+          "expr": "histogram_quantile(.5, sum(rate(tempodb_blocklist_poll_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
           "interval": "",
           "legendFormat": ".5",
           "range": true,
@@ -1041,7 +1041,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.99, sum(rate(tempodb_blocklist_poll_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (le)) < ($latency_metrics * -Inf)",
+          "expr": "histogram_quantile(.99, sum(rate(tempodb_blocklist_poll_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (le)) < ($latency_metrics * -Inf)",
           "hide": false,
           "interval": "",
           "legendFormat": ".99",
@@ -1054,7 +1054,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.9, sum(rate(tempodb_blocklist_poll_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (le)) < ($latency_metrics * -Inf)",
+          "expr": "histogram_quantile(.9, sum(rate(tempodb_blocklist_poll_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (le)) < ($latency_metrics * -Inf)",
           "hide": false,
           "legendFormat": ".9",
           "range": true,
@@ -1066,7 +1066,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.5, sum(rate(tempodb_blocklist_poll_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (le)) < ($latency_metrics * -Inf)",
+          "expr": "histogram_quantile(.5, sum(rate(tempodb_blocklist_poll_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (le)) < ($latency_metrics * -Inf)",
           "hide": false,
           "interval": "",
           "legendFormat": ".5",
@@ -1161,7 +1161,7 @@
       "targets": [
         {
           "exemplar": true,
-          "expr": "avg(tempodb_blocklist_length{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}) by (tenant)",
+          "expr": "avg(tempodb_blocklist_length{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}) by (tenant)",
           "instant": false,
           "interval": "",
           "legendFormat": "{{tenant}}",
@@ -1261,7 +1261,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.99, sum(rate(tempodb_retention_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-compactor\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
+          "expr": "histogram_quantile(.99, sum(rate(tempodb_retention_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-backend-worker\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
           "interval": "",
           "legendFormat": ".99",
           "range": true,
@@ -1273,7 +1273,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.9, sum(rate(tempodb_retention_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-compactor\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
+          "expr": "histogram_quantile(.9, sum(rate(tempodb_retention_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-backend-worker\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
           "interval": "",
           "legendFormat": ".9",
           "range": true,
@@ -1285,7 +1285,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.5, sum(rate(tempodb_retention_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-compactor\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
+          "expr": "histogram_quantile(.5, sum(rate(tempodb_retention_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-backend-worker\"}[$__rate_interval])) by (le)) < ($latency_metrics * +Inf)",
           "interval": "",
           "legendFormat": ".5",
           "range": true,
@@ -1297,7 +1297,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.99, sum(rate(tempodb_retention_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-compactor\"}[$__rate_interval]))) < ($latency_metrics * -Inf)",
+          "expr": "histogram_quantile(.99, sum(rate(tempodb_retention_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-backend-worker\"}[$__rate_interval]))) < ($latency_metrics * -Inf)",
           "hide": false,
           "interval": "",
           "legendFormat": ".99",
@@ -1310,7 +1310,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.9, sum(rate(tempodb_retention_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-compactor\"}[$__rate_interval]))) < ($latency_metrics * -Inf)",
+          "expr": "histogram_quantile(.9, sum(rate(tempodb_retention_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-backend-worker\"}[$__rate_interval]))) < ($latency_metrics * -Inf)",
           "hide": false,
           "interval": "",
           "legendFormat": ".9",
@@ -1323,7 +1323,7 @@
             "uid": "mimir-ops-03"
           },
           "editorMode": "code",
-          "expr": "histogram_quantile(.5, sum(rate(tempodb_retention_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-compactor\"}[$__rate_interval])) ) < ($latency_metrics * -Inf)",
+          "expr": "histogram_quantile(.5, sum(rate(tempodb_retention_duration_seconds{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-backend-worker\"}[$__rate_interval])) ) < ($latency_metrics * -Inf)",
           "hide": false,
           "interval": "",
           "legendFormat": ".5",
@@ -1417,13 +1417,13 @@
       "pluginVersion": "11.5.2",
       "targets": [
         {
-          "expr": "sum(increase(tempodb_retention_deleted_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval]))",
+          "expr": "sum(increase(tempodb_retention_deleted_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval]))",
           "interval": "",
           "legendFormat": "deleted",
           "refId": "A"
         },
         {
-          "expr": "sum(increase(tempodb_retention_marked_for_deletion_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval]))",
+          "expr": "sum(increase(tempodb_retention_marked_for_deletion_total{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval]))",
           "interval": "",
           "legendFormat": "marked_for_deletion",
           "refId": "B"
@@ -1789,8 +1789,8 @@
           },
           "gridPos": {
             "h": 5,
-            "w": 4,
-            "x": 12,
+            "w": 6,
+            "x": 10,
             "y": 13
           },
           "id": 98,
@@ -1882,7 +1882,7 @@
           },
           "gridPos": {
             "h": 5,
-            "w": 6,
+            "w": 8,
             "x": 16,
             "y": 13
           },
@@ -2183,8 +2183,8 @@
           },
           "gridPos": {
             "h": 5,
-            "w": 4,
-            "x": 12,
+            "w": 6,
+            "x": 10,
             "y": 24
           },
           "id": 99,
@@ -2276,7 +2276,7 @@
           },
           "gridPos": {
             "h": 5,
-            "w": 6,
+            "w": 8,
             "x": 16,
             "y": 24
           },
@@ -2341,7 +2341,7 @@
                 "barAlignment": 0,
                 "barWidthFactor": 0.6,
                 "drawStyle": "line",
-                "fillOpacity": 10,
+                "fillOpacity": 0,
                 "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
@@ -2386,9 +2386,9 @@
             "h": 5,
             "w": 4,
             "x": 0,
-            "y": 29
+            "y": 34
           },
-          "id": 92,
+          "id": 1001,
           "options": {
             "legend": {
               "calcs": [],
@@ -2404,14 +2404,14 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "expr": "sum(rate(tempo_request_duration_seconds_count{route=\"/tempopb.Querier/FindTraceByID\", cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\"}[$__rate_interval])) by (status_code)",
+              "expr": "sum(rate(tempo_request_duration_seconds_count{route=\"/tempopb.Querier/FindTraceByID\", cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", pod=~\"tempo-.*\"}[$__rate_interval])) by (status_code)",
               "hide": false,
               "interval": "",
               "legendFormat": "{{status_code}}",
               "refId": "A"
             }
           ],
-          "title": "Queries/Sec (Ingester)",
+          "title": "Queries/Sec (Live Store)",
           "type": "timeseries"
         },
         {
@@ -2477,9 +2477,9 @@
             "h": 5,
             "w": 6,
             "x": 4,
-            "y": 29
+            "y": 34
           },
-          "id": 3,
+          "id": 1002,
           "options": {
             "legend": {
               "calcs": [],
@@ -2495,25 +2495,25 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=\"/tempopb.Querier/FindTraceByID\"}[$__rate_interval])) by (le))",
+              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", route=\"/tempopb.Querier/FindTraceByID\", pod=~\"tempo-.*\"}[$__rate_interval])) by (le))",
               "interval": "",
               "legendFormat": ".99",
               "refId": "A"
             },
             {
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=\"/tempopb.Querier/FindTraceByID\"}[$__rate_interval])) by (le))",
+              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", route=\"/tempopb.Querier/FindTraceByID\", pod=~\"tempo-.*\"}[$__rate_interval])) by (le))",
               "interval": "",
               "legendFormat": ".9",
               "refId": "B"
             },
             {
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=\"/tempopb.Querier/FindTraceByID\"}[$__rate_interval])) by (le))",
+              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", route=\"/tempopb.Querier/FindTraceByID\", pod=~\"tempo-.*\"}[$__rate_interval])) by (le))",
               "interval": "",
               "legendFormat": ".5",
               "refId": "C"
             }
           ],
-          "title": "Query Latency (Ingester)",
+          "title": "Query Latency (Live Store)",
           "type": "timeseries"
         },
         {
@@ -2534,7 +2534,7 @@
                 "barAlignment": 0,
                 "barWidthFactor": 0.6,
                 "drawStyle": "line",
-                "fillOpacity": 10,
+                "fillOpacity": 0,
                 "gradientMode": "none",
                 "hideFrom": {
                   "legend": false,
@@ -2572,218 +2572,16 @@
                 ]
               },
               "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 4,
-            "x": 12,
-            "y": 29
-          },
-          "id": 100,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "exemplar": true,
-              "expr": "sum(rate(tempo_request_duration_seconds_count{route=~\"/tempopb.Querier/Search.*\", cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\"}[$__rate_interval])) by (status_code)",
-              "hide": false,
-              "interval": "",
-              "legendFormat": "{{status_code}}",
-              "refId": "A",
-              "stepMode": "min"
-            }
-          ],
-          "title": "Search Queries/Sec (Ingester)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
             },
             "overrides": []
           },
           "gridPos": {
             "h": 5,
             "w": 6,
-            "x": 16,
-            "y": 29
-          },
-          "id": 96,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "exemplar": true,
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=~\"/tempopb.Querier/Search.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".99",
-              "refId": "A",
-              "stepMode": "min"
-            },
-            {
-              "exemplar": true,
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=~\"/tempopb.Querier/Search.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".9",
-              "refId": "B",
-              "stepMode": "min"
-            },
-            {
-              "exemplar": true,
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=~\"/tempopb.Querier/Search.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".5",
-              "refId": "C",
-              "stepMode": "min"
-            }
-          ],
-          "title": "Search Query Latency (Ingester)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 4,
-            "x": 12,
+            "x": 10,
             "y": 34
           },
-          "id": 110,
+          "id": 1003,
           "options": {
             "legend": {
               "calcs": [],
@@ -2799,27 +2597,18 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "exemplar": true,
-              "expr": "sum(rate(tempo_request_duration_seconds_count{cluster=\"$cluster\", namespace=\"$namespace\", route=~\".*api_metrics.*\", job=\"$namespace/tempo-query-frontend\"}[$__rate_interval])) by (status_code)",
+              "expr": "sum(rate(tempo_request_duration_seconds_count{route=~\"/tempopb.Querier/Search.*\", cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", pod=~\"tempo-.*\"}[$__rate_interval])) by (status_code)",
               "hide": false,
               "interval": "",
               "legendFormat": "{{status_code}}",
-              "range": true,
-              "refId": "A",
-              "stepMode": "min"
+              "refId": "A"
             }
           ],
-          "title": "Metrics Summary QPS (Query Frontend)",
+          "title": "Search Queries/Sec (Live Store)",
           "type": "timeseries"
         },
         {
           "datasource": {
-            "type": "prometheus",
             "uid": "$ds"
           },
           "fieldConfig": {
@@ -2879,11 +2668,11 @@
           },
           "gridPos": {
             "h": 5,
-            "w": 6,
+            "w": 8,
             "x": 16,
             "y": 34
           },
-          "id": 111,
+          "id": 1004,
           "options": {
             "legend": {
               "calcs": [],
@@ -2899,487 +2688,25 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "exemplar": true,
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-query-frontend\", route=~\".*api_metrics.*\"}[$__rate_interval])) by (le))",
+              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", route=~\"/tempopb.Querier/Search.*\", pod=~\"tempo-.*\"}[$__rate_interval])) by (le))",
               "interval": "",
               "legendFormat": ".99",
-              "range": true,
-              "refId": "A",
-              "stepMode": "min"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "exemplar": true,
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-query-frontend\", route=~\".*api_metrics.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".9",
-              "range": true,
-              "refId": "B",
-              "stepMode": "min"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "exemplar": true,
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-query-frontend\", route=~\".*api_metrics.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".5",
-              "range": true,
-              "refId": "C",
-              "stepMode": "min"
-            }
-          ],
-          "title": "Metrics Summary Latency (Query Frontend)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 4,
-            "x": 0,
-            "y": 39
-          },
-          "id": 112,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "sum(rate(tempo_request_duration_seconds_count{route=~\"querier_.*api_metrics.*\", cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-querier\"}[$__rate_interval])) by (status_code)",
-              "hide": false,
-              "interval": "",
-              "legendFormat": "{{status_code}} {{route}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Metrics Summary QPS (Querier)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 6,
-            "x": 4,
-            "y": 39
-          },
-          "id": 113,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-querier\", route=~\"querier_.*api_metrics.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".99",
-              "range": true,
               "refId": "A"
             },
             {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-querier\", route=~\"querier_.*api_metrics.*\"}[$__rate_interval])) by (le))",
+              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", route=~\"/tempopb.Querier/Search.*\", pod=~\"tempo-.*\"}[$__rate_interval])) by (le))",
               "interval": "",
               "legendFormat": ".9",
-              "range": true,
               "refId": "B"
             },
             {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-querier\", route=~\"querier_.*api_metrics.*\"}[$__rate_interval])) by (le))",
+              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", container=\"live-store\", route=~\"/tempopb.Querier/Search.*\", pod=~\"tempo-.*\"}[$__rate_interval])) by (le))",
               "interval": "",
               "legendFormat": ".5",
-              "range": true,
               "refId": "C"
             }
           ],
-          "title": "Metrics Summary Latency (Querier)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 4,
-            "x": 12,
-            "y": 39
-          },
-          "id": 106,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "sum(rate(tempo_request_duration_seconds_count{route=\"/tempopb.MetricsGenerator/GetMetrics\", cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\"}[$__rate_interval])) by (status_code)",
-              "hide": false,
-              "interval": "",
-              "legendFormat": "{{status_code}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "GetMetrics QPS (Metrics Generator)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 6,
-            "x": 16,
-            "y": 39
-          },
-          "id": 107,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\", route=\"/tempopb.MetricsGenerator/GetMetrics\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".99",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\", route=\"/tempopb.MetricsGenerator/GetMetrics\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".9",
-              "range": true,
-              "refId": "B"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\", route=\"/tempopb.MetricsGenerator/GetMetrics\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".5",
-              "range": true,
-              "refId": "C"
-            }
-          ],
-          "title": "GetMetrics Latency (Metrics Generator)",
+          "title": "Search Query Latency (Live Store)",
           "type": "timeseries"
         }
       ],
@@ -3522,475 +2849,6 @@
                 "insertNulls": false,
                 "lineInterpolation": "linear",
                 "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 3,
-            "x": 3,
-            "y": 20
-          },
-          "id": 9,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": false
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "P1809F7CD0C75ACF3"
-              },
-              "editorMode": "builder",
-              "expr": "sum by(cluster) (rate(tempo_ingester_traces_created_total{cluster=\"$cluster\", namespace=\"$namespace\"}[$__rate_interval]))",
-              "interval": "",
-              "legendFormat": "",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Traces Created",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 3,
-            "x": 6,
-            "y": 20
-          },
-          "id": 8,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": false
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "expr": "sum(increase(tempo_ingester_blocks_flushed_total{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\"}[1h]))",
-              "interval": "",
-              "legendFormat": "{{pod}}",
-              "refId": "A"
-            }
-          ],
-          "title": "Blocks Flushed (1h)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 3,
-            "x": 9,
-            "y": 20
-          },
-          "id": 12,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": false
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "expr": "increase(tempo_ingester_failed_flushes_total{cluster=\"$cluster\", namespace=\"$namespace\"}[5m]) > 0",
-              "interval": "",
-              "legendFormat": "{{pod}}",
-              "refId": "A"
-            }
-          ],
-          "title": "Failed Flushes",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 3,
-            "x": 12,
-            "y": 20
-          },
-          "id": 26,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": false
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "expr": "sum(increase(tempo_ingester_blocks_cleared_total{cluster=\"$cluster\", namespace=\"$namespace\"}[1h]))",
-              "interval": "",
-              "legendFormat": "",
-              "refId": "A"
-            }
-          ],
-          "title": "Blocks Cleared (1h)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "points",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 6,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "always",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 3,
-            "x": 15,
-            "y": 20
-          },
-          "id": 36,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "expr": "histogram_quantile(.99, sum(rate(tempo_ingester_flush_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".99",
-              "refId": "A"
-            },
-            {
-              "expr": "histogram_quantile(.9, sum(rate(tempo_ingester_flush_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".9",
-              "refId": "B"
-            },
-            {
-              "expr": "histogram_quantile(.5, sum(rate(tempo_ingester_flush_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".5",
-              "refId": "C"
-            }
-          ],
-          "title": "Flush Duration",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
                 "pointSize": 6,
                 "scaleDistribution": {
                   "type": "linear"
@@ -4059,104 +2917,6 @@
             }
           ],
           "title": "Distributor Queue Length",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "default": false,
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 2,
-            "x": 21,
-            "y": 20
-          },
-          "id": 115,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "mimir-ops-03"
-              },
-              "editorMode": "code",
-              "expr": "sum(rate(tempo_distributor_metrics_generator_pushes_failures_total{namespace=~\"$namespace\", cluster=~\"$cluster\"}[1m])) by (namespace, cluster)",
-              "interval": "",
-              "legendFormat": "{{cluster}} {{namespace}}",
-              "range": true,
-              "refId": "A"
-            }
-          ],
-          "title": "Pushes Failing (Distributor)",
           "type": "timeseries"
         },
         {
@@ -4253,129 +3013,6 @@
             }
           ],
           "title": "OTEL Distributor Spans/second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "default": false,
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 7,
-            "x": 13,
-            "y": 30
-          },
-          "id": 2,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "mimir-ops-03"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=~\"/tempopb.Pusher/Push.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".99",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "mimir-ops-03"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=~\"/tempopb.Pusher/Push.*\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".9",
-              "range": true,
-              "refId": "B"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "mimir-ops-03"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-ingester\", route=~\"/tempopb.Pusher/Push.*\"}[$__rate_interval])) by (le))",
-              "hide": false,
-              "interval": "",
-              "legendFormat": ".5",
-              "range": true,
-              "refId": "C"
-            }
-          ],
-          "title": "Push Latency (Ingester)",
           "type": "timeseries"
         },
         {
@@ -4486,329 +3123,9 @@
           ],
           "title": "Generator Spans/second",
           "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "default": false,
-            "type": "prometheus",
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisBorderShow": false,
-                "axisCenteredZero": false,
-                "axisColorMode": "text",
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "barWidthFactor": 0.6,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "insertNulls": false,
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 5,
-            "w": 7,
-            "x": 13,
-            "y": 35
-          },
-          "id": 108,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d452322apre",
-          "targets": [
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.99, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\", route=~\"/tempopb.MetricsGenerator/PushSpans\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".99",
-              "range": true,
-              "refId": "A"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.9, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\", route=~\"/tempopb.MetricsGenerator/PushSpans\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".9",
-              "range": true,
-              "refId": "B"
-            },
-            {
-              "datasource": {
-                "type": "prometheus",
-                "uid": "cortex-ops-01"
-              },
-              "editorMode": "code",
-              "expr": "histogram_quantile(.5, sum(rate(tempo_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=\"$namespace/tempo-metrics-generator\", route=~\"/tempopb.MetricsGenerator/PushSpans\"}[$__rate_interval])) by (le))",
-              "interval": "",
-              "legendFormat": ".5",
-              "range": true,
-              "refId": "C"
-            }
-          ],
-          "title": "Push Latency (Generator)",
-          "type": "timeseries"
         }
       ],
       "title": "Write",
-      "type": "row"
-    },
-    {
-      "collapsed": true,
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 9
-      },
-      "id": 74,
-      "panels": [
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "links": [],
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 0,
-            "y": 26
-          },
-          "id": 75,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "expr": "sum(rate(tempo_memcache_request_duration_seconds_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (status_code, method)",
-              "interval": "",
-              "legendFormat": "{{status_code}}-{{method}}",
-              "refId": "A"
-            }
-          ],
-          "title": "Requests/Second",
-          "type": "timeseries"
-        },
-        {
-          "datasource": {
-            "uid": "$ds"
-          },
-          "fieldConfig": {
-            "defaults": {
-              "color": {
-                "mode": "palette-classic"
-              },
-              "custom": {
-                "axisLabel": "",
-                "axisPlacement": "auto",
-                "barAlignment": 0,
-                "drawStyle": "line",
-                "fillOpacity": 10,
-                "gradientMode": "none",
-                "hideFrom": {
-                  "legend": false,
-                  "tooltip": false,
-                  "viz": false
-                },
-                "lineInterpolation": "linear",
-                "lineWidth": 1,
-                "pointSize": 5,
-                "scaleDistribution": {
-                  "type": "linear"
-                },
-                "showPoints": "never",
-                "spanNulls": true,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                },
-                "thresholdsStyle": {
-                  "mode": "off"
-                }
-              },
-              "links": [],
-              "mappings": [],
-              "thresholds": {
-                "mode": "absolute",
-                "steps": [
-                  {
-                    "color": "green"
-                  },
-                  {
-                    "color": "red",
-                    "value": 80
-                  }
-                ]
-              },
-              "unit": "s"
-            },
-            "overrides": []
-          },
-          "gridPos": {
-            "h": 8,
-            "w": 12,
-            "x": 12,
-            "y": 26
-          },
-          "id": 76,
-          "options": {
-            "legend": {
-              "calcs": [],
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "pluginVersion": "9.0.0-d373beebpre",
-          "targets": [
-            {
-              "expr": "histogram_quantile(.99, sum(rate(tempo_memcache_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (method, le))",
-              "interval": "",
-              "legendFormat": ".99-{{method}}",
-              "refId": "A"
-            },
-            {
-              "expr": "histogram_quantile(.9, sum(rate(tempo_memcache_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (method, le))",
-              "interval": "",
-              "legendFormat": ".9-{{method}}",
-              "refId": "B"
-            },
-            {
-              "expr": "histogram_quantile(.5, sum(rate(tempo_memcache_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (method, le))",
-              "interval": "",
-              "legendFormat": ".5-{{method}}",
-              "refId": "C"
-            }
-          ],
-          "title": "Latency By Operation",
-          "type": "timeseries"
-        }
-      ],
-      "title": "Memcached",
       "type": "row"
     },
     {
@@ -4898,7 +3215,7 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "expr": "sum(rate(tempodb_backend_request_duration_seconds_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (status_code, operation)",
+              "expr": "sum(rate(tempodb_backend_request_duration_seconds_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (status_code, operation)",
               "interval": "",
               "legendFormat": "{{status_code}}-{{operation}}",
               "refId": "A"
@@ -4984,17 +3301,17 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "expr": "histogram_quantile(.99, sum(rate(tempodb_backend_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (operation, le))",
+              "expr": "histogram_quantile(.99, sum(rate(tempodb_backend_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (operation, le))",
               "legendFormat": ".99-{{operation}}",
               "refId": "A"
             },
             {
-              "expr": "histogram_quantile(.9, sum(rate(tempodb_backend_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (operation, le))",
+              "expr": "histogram_quantile(.9, sum(rate(tempodb_backend_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (operation, le))",
               "legendFormat": ".9-{{operation}}",
               "refId": "B"
             },
             {
-              "expr": "histogram_quantile(.5, sum(rate(tempodb_backend_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}[$__rate_interval])) by (operation, le))",
+              "expr": "histogram_quantile(.5, sum(rate(tempodb_backend_request_duration_seconds_bucket{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}[$__rate_interval])) by (operation, le))",
               "legendFormat": ".5-{{operation}}",
               "refId": "C"
             }
@@ -5098,7 +3415,7 @@
                 "type": "prometheus",
                 "uid": "P666011C0B63BDCA4"
               },
-              "expr": "tempo_memberlist_client_cluster_node_health_score{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}",
+              "expr": "tempo_memberlist_client_cluster_node_health_score{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}",
               "interval": "",
               "legendFormat": "{{instance}}",
               "refId": "A"
@@ -5184,7 +3501,7 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "expr": "tempo_memberlist_client_cluster_node_health_score{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"}",
+              "expr": "tempo_memberlist_client_cluster_node_health_score{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"}",
               "interval": "",
               "legendFormat": "{{instance}}",
               "refId": "A"
@@ -5270,13 +3587,13 @@
           "pluginVersion": "9.0.0-d373beebpre",
           "targets": [
             {
-              "expr": "min(tempo_memberlist_client_cluster_members_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"})",
+              "expr": "min(tempo_memberlist_client_cluster_members_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"})",
               "interval": "",
               "legendFormat": "min",
               "refId": "A"
             },
             {
-              "expr": "max(tempo_memberlist_client_cluster_members_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"})",
+              "expr": "max(tempo_memberlist_client_cluster_members_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"})",
               "interval": "",
               "legendFormat": "max",
               "refId": "B"
@@ -5367,7 +3684,7 @@
                 "type": "prometheus",
                 "uid": "P666011C0B63BDCA4"
               },
-              "expr": "min(tempo_memberlist_client_kv_store_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"})",
+              "expr": "min(tempo_memberlist_client_kv_store_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"})",
               "interval": "",
               "legendFormat": "min",
               "refId": "A"
@@ -5377,7 +3694,7 @@
                 "type": "prometheus",
                 "uid": "P666011C0B63BDCA4"
               },
-              "expr": "max(tempo_memberlist_client_kv_store_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component\"})",
+              "expr": "max(tempo_memberlist_client_kv_store_count{cluster=\"$cluster\", namespace=\"$namespace\", job=~\"$namespace/tempo-$component.*\"})",
               "interval": "",
               "legendFormat": "max",
               "refId": "B"
@@ -5872,8 +4189,8 @@
       {
         "allValue": ".*",
         "current": {
-          "text": "ingester",
-          "value": "ingester"
+          "text": "All",
+          "value": "$__all"
         },
         "includeAll": true,
         "name": "component",
@@ -5899,11 +4216,6 @@
             "value": "distributor"
           },
           {
-            "selected": true,
-            "text": "ingester",
-            "value": "ingester"
-          },
-          {
             "selected": false,
             "text": "metrics-generator",
             "value": "metrics-generator"
@@ -5927,9 +4239,14 @@
             "selected": false,
             "text": "cortex-gw-internal",
             "value": "cortex-gw-internal"
+          },
+          {
+            "selected": false,
+            "text": "live-store",
+            "value": "live-store"
           }
         ],
-        "query": "block-builder,compactor,distributor,ingester,metrics-generator,query-frontend,querier,cortex-gw,cortex-gw-internal",
+        "query": "block-builder,compactor,distributor,metrics-generator,query-frontend,querier,cortex-gw,cortex-gw-internal,live-store",
         "type": "custom"
       },
       {

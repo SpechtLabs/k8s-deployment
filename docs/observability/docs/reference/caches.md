@@ -19,7 +19,7 @@ Before the caches, every query over data older than the ingesters' window read i
 
 Loki serves about 740 instant queries a day, mostly Grafana's log alert rules, plus about 170 range queries from Explore and dashboards, whose p90 was 9s. `query_range.cache_instant_metric_results` is on, so instant metric queries use the results cache too, though anything newer than 10 minutes (`max_cache_freshness_per_query`) isn't cached and most rule queries cover exactly that.
 
-Tempo answered about 200 trace queries and searches a day and Pyroscope none, so caches wouldn't pay for their pods. Revisit when that changes: Tempo's chart has a `memcached` section for bloom filters and parquet footers.
+Tempo answered about 200 trace queries and searches a day and Pyroscope none, so caches wouldn't pay for their pods. Revisit when that changes: Tempo's chart has `memcached` sections for bloom filters and parquet footers. Its values set `cache.caches: []`, because the chart writes a memcached cache config even with memcached off, and every Tempo component then logged failed lookups. The first by-ID lookup of an old trace after a restart can take over 10s without caches (it timed out once on 2026-11-29); the next takes 2–4s.
 
 ## Watching them
 

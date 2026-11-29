@@ -411,15 +411,54 @@ spec:
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
 metadata:
-  name: tempo-rollout-progress
+  name: tempo-block-builder
 spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana-cloud
   folderRef: tempo
   configMapRef:
-    name: tempo-rollout-progress-dashboard
-    key: tempo-rollout-progress.json
+    name: tempo-block-builder-dashboard
+    key: tempo-block-builder.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: tempo-livestore
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: tempo
+  configMapRef:
+    name: tempo-livestore-dashboard
+    key: tempo-livestore.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: tempo-backendwork
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: tempo
+  configMapRef:
+    name: tempo-backendwork-dashboard
+    key: tempo-backendwork.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: redpanda-overview
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: redpanda
+  configMapRef:
+    name: redpanda-overview-dashboard
+    key: redpanda-overview.json
 ---
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard

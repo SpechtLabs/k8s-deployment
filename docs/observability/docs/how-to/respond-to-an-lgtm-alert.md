@@ -1,13 +1,13 @@
 # Respond to an LGTM alert
 
-Use this when Grafana notifies about Mimir, Loki, Tempo or Pyroscope on specht-labs. Each rule's `runbook_url` points at its section: the anchor is the rule's uid (`#lgtm-mimir-tenant-series-limit`), and for an SLO's burn-rate alerts it's `#slo-<SLO name>` (`#slo-mimirquerylatency`). The rules are in group `specht-labs-lgtm` (folder *Infrastructure › Observability*), the two ingest rules in `specht-labs-platform`, the SLO alerts in *Grafana SLO*. The full list with thresholds: [Alerts and SLOs](../reference/alerts-and-slos.md).
+Use this when Grafana notifies about Mimir, Loki, Tempo, Pyroscope or Redpanda (Tempo's Kafka) on specht-labs. Each rule's `runbook_url` points at its section: the anchor is the rule's uid (`#lgtm-mimir-tenant-series-limit`), and for an SLO's burn-rate alerts it's `#slo-<SLO name>` (`#slo-mimirquerylatency`). The rules are in group `specht-labs-lgtm` (folder *Infrastructure › Observability*), the two ingest rules in `specht-labs-platform`, the SLO alerts in *Grafana SLO*. The full list with thresholds: [Alerts and SLOs](../reference/alerts-and-slos.md).
 
 **Before you start:** kubectl access to specht-labs (`KUBECONFIG=~/.kube/configs/specht-labs`, which the k8s-deployment `mise.toml` sets) and Grafana at <https://spechtlabs.grafana.net>. To ask a system directly, port-forward it as in [Query a tenant from your machine](query-a-tenant.md).
 
 Three things hold for every section below:
 
 - Every pod in `lgtm` has a hard memory limit and no CPU limit. An OOM kill of one pod is the design working, not a node problem.
-- The Mimir and Tempo ingesters and the Mimir store-gateways are StatefulSets with `updateStrategy: OnDelete`: a config change doesn't reach them until you delete their pods, one zone at a time ([Roll out a change to a stateful component](roll-out-a-stateful-change.md)). Loki's ingester zones roll on their own, and all three at once.
+- The zone-aware StatefulSets (Mimir's, Loki's and Tempo's ingesters, Mimir's store-gateways) use `updateStrategy: OnDelete`, and the rollout-operator (`deploy/mimir-rollout-operator`) rolls them one zone at a time after a change. A zone that won't get ready stops every later zone, of all three systems: see [Roll out a change to a stateful component](roll-out-a-stateful-change.md).
 - `kubectl -n lgtm logs <pod> --since=30m | grep -E 'level=(error|warn)'` is the first look for any of them.
 
 ## The whole stack
@@ -146,37 +146,85 @@ No successful index compaction for 3h. Queries get slower as small index files p
 
 ## Tempo
 
+Tempo 3 has no ingesters. Distributors write every push to the Kafka topic `tempo-traces` on Redpanda (three partitions, three replicas); per partition one block-builder turns it into blocks in the bucket, one live-store keeps the last minutes queryable, and the metrics-generator reads it for span metrics. The backend-scheduler and -worker compact. A consumer that stops loses nothing as long as it catches up within Redpanda's retention (4h): the topic is the write-ahead log.
+
+```sh
+kubectl -n redpanda exec redpanda-0 -c redpanda -- rpk topic describe tempo-traces -p   # offsets per partition
+kubectl -n lgtm get pods -l app.kubernetes.io/instance=tempo
+```
+
 ### Tempo — no traces accepted {#pf-tempo-ingest-stalled}
 
-tempo-distributor hasn't answered an OTLP/HTTP push with 2xx for 15m. Check the tempo-distributor pods and logs, then whether the collectors send at all (alloy-receiver in `monitoring`).
+tempo-distributor hasn't answered an OTLP/HTTP push with 2xx for 15m. Check the tempo-distributor pods and logs (`failed to write to kafka` points at [Redpanda](#lgtm-tempo-kafka-produce-failing)), then whether the collectors send at all (alloy-receiver in `monitoring`).
 
 ### Tempo — ingestion availability (SLO) {#slo-tempoingestavail}
 
 *Tempo — Ingestion availability* burns when pushes fail: the same checks as [no traces accepted](#pf-tempo-ingest-stalled), and [discarded spans](#lgtm-tempo-discarding-spans) for refusals.
 
+### Tempo — spans not written to Kafka {#lgtm-tempo-kafka-produce-failing}
+
+More than 5% of the distributors' writes to `tempo-traces` fail, so their pushes fail. `kubectl -n lgtm logs deploy/tempo-distributor --since=10m | grep 'failed to write to kafka'` gives the error:
+
+- Connection errors or `NOT_LEADER`: Redpanda is down or a partition has no leader ([partitions without a leader](#lgtm-redpanda-unavailable-partitions)).
+- `invalid record partitioning choice of N from M available`: the topic has fewer partitions than Tempo expects (3). On 2026-11-29 the broker created it with one; `rpk topic add-partitions tempo-traces --num <missing>` fixes it, and Redpanda's `default_topic_partitions` is 3 since.
+- `UNKNOWN_TOPIC_OR_PARTITION`: the topic is gone. The distributors create it again (`auto_create_topic_enabled`).
+
 ### Tempo — discarding spans {#lgtm-tempo-discarding-spans}
 
 Tempo has refused spans for 15m; they're lost. By `reason`:
 
-- `trace_too_large`: a trace past 5MB. Almost always one trace that never ends: a long-running loop whose spans all share one context. The distributor and ingester logs name it (`msg=TRACE_TOO_LARGE ... trace=<id>`); search it in Grafana (`{ trace:id = "<id>" }` over the last 7 days) to see its root service. On 2026-11-29 it was Pyroscope's metastore raft loop, traced by Beyla, at 62MB; Beyla now skips Pyroscope (`autoInstrumentation.beyla.config.data.discovery.exclude_instrument` in `apps/grafana-k8s-monitoring/base/helm-values.yaml`). Exclude the offender there rather than raising `max_bytes_per_trace`.
-- `live_traces_exceeded`: more live traces per ingester than `max_traces_per_user` (50000, `overrides.defaults.ingestion` in `apps/tempo/base/helm-values.yaml`). A span surge; raise it if it lasts.
+- `trace_too_large`: a trace past 5MB. Almost always one trace that never ends: a long-running loop whose spans all share one context. The distributor and live-store logs name it (`msg=TRACE_TOO_LARGE ... trace=<id>`); search it in Grafana (`{ trace:id = "<id>" }` over the last 7 days) to see its root service. On 2026-11-29 it was Pyroscope's metastore raft loop, traced by Beyla, at 62MB; Beyla now skips Pyroscope (`autoInstrumentation.beyla.config.data.discovery.exclude_instrument` in `apps/grafana-k8s-monitoring/base/helm-values.yaml`). Exclude the offender there rather than raising `max_bytes_per_trace`.
+- `live_traces_exceeded`: more live traces per live-store than `max_traces_per_user` (50000, `overrides.defaults.ingestion` in `apps/tempo/base/helm-values.yaml`). A span surge; raise it if it lasts.
 - `rate_limited`: the tenant's ingestion rate limit.
 
-### Tempo — ingesters failing to flush {#lgtm-tempo-flush-failing}
+### Tempo — block-builders falling behind {#lgtm-tempo-block-builder-lag}
 
-More than two failed flush retries in an hour on one ingester. Blocks stay on its volume until a flush works. Its logs say why; mostly [object storage](#lgtm-object-storage-errors).
+A block-builder is more than 5 minutes behind its partition (averaged over 6m). Some lag is normal: it consumes in cycles and writes a block per cycle. Lasting lag means traces reach the bucket late, and past Redpanda's 4h retention they're gone. Check the pod (`kubectl -n lgtm logs tempo-block-builder-<partition>`): out of memory on a big cycle shows as restarts, object storage errors as failed flushes ([object storage errors](#lgtm-object-storage-errors)).
 
-### Tempo — compactions failing {#lgtm-tempo-compactions-failing}
+### Tempo — live-stores falling behind {#lgtm-tempo-live-store-lag}
 
-The compactor failed more than two compactions in an hour. `kubectl -n lgtm logs deploy/tempo-compactor --since=1h | grep -E 'level=(error|warn)'`. Out of memory on a big block shows as a restart instead ([pod near its memory limit](#lgtm-memory-near-limit)).
+A live-store is more than 5 minutes behind its partition. Recent traces don't show up in searches yet; nothing is lost. After a restart it replays from its last committed offset, which shows as lag for a few minutes. Lasting lag: its logs and memory ([pod near its memory limit](#lgtm-memory-near-limit)).
+
+### Tempo — metrics-generator falling behind {#lgtm-tempo-generator-lag}
+
+The metrics-generator is more than 15 minutes behind. Span metrics and service graphs arrive late, and Mimir may reject samples that old. One replica reads all three partitions; if it stays behind, give it more memory or a second replica.
+
+### Tempo — Kafka partitions without a consumer {#lgtm-tempo-partitions-unowned}
+
+A partition in the live-store partition ring has no live-store or no block-builder. Each partition N belongs to `tempo-live-store-N` and `tempo-block-builder-N`, so this is almost always one of those pods down or pending ([workload missing replicas](#lgtm-workload-degraded)). If the topic gained partitions, both StatefulSets need as many replicas (`blockBuilder.replicas`, `liveStore.replicas`).
+
+### Tempo — compaction jobs failing {#lgtm-tempo-backend-jobs-failing}
+
+More than 5% of the backend-scheduler's jobs (compaction, retention) failed over 30m. `kubectl -n lgtm logs tempo-backend-worker-0 --since=1h | grep -E 'level=(error|warn)'`. Out of memory on a big block shows as a restart instead ([pod near its memory limit](#lgtm-memory-near-limit)).
 
 ### Tempo — blocklist polls failing {#lgtm-tempo-polls-failing}
 
-Queriers or the compactor failed to list the bucket more than twice in an hour, so they work from a stale block list. Nearly always [object storage](#lgtm-object-storage-errors).
+Queriers or the backend-scheduler failed to list the bucket more than twice in an hour, so they work from a stale block list. Nearly always [object storage](#lgtm-object-storage-errors).
 
 ### Tempo — span metrics not written {#lgtm-tempo-generator-write-failing}
 
 The metrics-generator can't remote-write service graphs and span metrics to Mimir (`mimir-gateway`, tenant spechtlabs). Check its logs for the HTTP status: 429 or `err-mimir-max-series-per-user` is [the series limit](#lgtm-mimir-tenant-series-limit), 5xx is Mimir's write path ([slo-mimiringestavail](#slo-mimiringestavail)).
+
+## Redpanda
+
+Tempo's Kafka, in namespace `redpanda` (`apps/redpanda`): three brokers, one per region, every partition on all three. `rpk` inside any broker answers for the cluster:
+
+```sh
+kubectl -n redpanda exec redpanda-0 -c redpanda -- rpk cluster health
+kubectl -n redpanda exec redpanda-0 -c redpanda -- rpk cluster partitions list --all
+```
+
+### Redpanda — partitions without a leader {#lgtm-redpanda-unavailable-partitions}
+
+Partitions have no leader and take no writes; Tempo's pushes for them fail. A partition needs two of its three replicas, so two brokers are down or can't reach each other. `kubectl -n redpanda get pods -o wide`, then the brokers' logs. Pending brokers usually wait for their volume's region (`topologySpreadConstraints` keeps one per region, and a PVC can't move regions).
+
+### Redpanda — partitions under-replicated {#lgtm-redpanda-under-replicated}
+
+Some partition has fewer than three replicas in sync for 15m: one broker is down or still catching up after a restart. Writes continue; one more broker lost and they stop. `rpk cluster health` names the nodes down.
+
+### Redpanda — disk space low {#lgtm-redpanda-disk-low}
+
+Redpanda's own alert on a broker's data volume: 1 is low, 2 is degraded, where it stops accepting writes. Retention is 4h and 6Gi per partition (`config.cluster` in `apps/redpanda/base/helm-values.yaml`), well under the 20Gi volumes; if they fill, check `rpk cluster config get log_retention_ms` and whether a topic other than `tempo-traces` appeared (`rpk topic list`). The volumes can grow in place (`storage.persistentVolume.size`, hcloud-volumes allows expansion).
 
 ## Pyroscope
 

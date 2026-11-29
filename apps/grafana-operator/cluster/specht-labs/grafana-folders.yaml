@@ -15,7 +15,7 @@
 #     └─ Kubernetes Platform  — cluster add-ons (argocd, cert-manager)
 #         └─ Envoy Gateway    — ingress / networking
 #     └─ Observability        — the LGTM stack in lgtm on specht-labs
-#         └─ Mimir, Loki, Tempo, Pyroscope — one folder each
+#         └─ Mimir, Loki, Tempo, Pyroscope, Redpanda — one folder each
 #                               (hack/gen-lgtm-dashboards.py)
 #
 # Never delete a GrafanaFolder here to rename or move it: the operator's finalizer
@@ -154,4 +154,16 @@ spec:
     matchLabels:
       dashboards: grafana-cloud
   title: "Pyroscope"
+  parentFolderRef: observability
+---
+# Redpanda: the Kafka-compatible broker of Tempo 3's write path (apps/redpanda).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: redpanda
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  title: "Redpanda"
   parentFolderRef: observability
