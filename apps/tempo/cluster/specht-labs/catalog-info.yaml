@@ -5,7 +5,7 @@ kind: Component
 metadata:
   name: tempo
   title: Grafana Tempo
-  description: Multi-tenant trace store (Tempo 3, tempo-distributed): distributors write to Kafka (Redpanda), block-builders and live-stores consume it, one per region; with the metrics-generator.
+  description: "Multi-tenant trace store (Tempo 3, tempo-distributed): distributors write to Kafka (Redpanda), block-builders and live-stores consume it, one per region; with the metrics-generator."
   annotations:
     argocd/app-name: tempo
     backstage.io/kubernetes-namespace: lgtm
