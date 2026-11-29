@@ -2,40 +2,13 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: lgtm
 
+# grafana/helm-charts' tempo-distributed is deprecated (1.61.3, Tempo 2.9);
+# the chart lives on in grafana-community/helm-charts. Its 3.x line runs Tempo
+# 3, with the Kafka write path (apps/redpanda).
 helmCharts:
   - name: tempo-distributed
-    repo: https://grafana.github.io/helm-charts
-    version: 1.61.3
+    repo: https://grafana-community.github.io/helm-charts
+    version: 3.30.1
     releaseName: tempo
     namespace: lgtm
     valuesFile: helm-values.yaml
-
-# Pod label name, unique per system. The rollout-operator finds a StatefulSet's
-# pods by this label alone (pkg/controller: name=<template label>), and the
-# Mimir, Loki and Tempo charts all label their zone-a ingesters
-# name=ingester-zone-a: on 2026-11-18 the operator evicted the other systems'
-# pods to its own revision, in a loop. Loki keeps ingester-zone-a (name is in
-# its StatefulSet selector, which can't change); Mimir and Tempo select by zone,
-# so only their pod template changes. Nothing else selects on name.
-patches:
-  - target:
-      kind: StatefulSet
-      name: tempo-ingester-zone-a
-    patch: |-
-      - op: replace
-        path: /spec/template/metadata/labels/name
-        value: tempo-ingester-zone-a
-  - target:
-      kind: StatefulSet
-      name: tempo-ingester-zone-b
-    patch: |-
-      - op: replace
-        path: /spec/template/metadata/labels/name
-        value: tempo-ingester-zone-b
-  - target:
-      kind: StatefulSet
-      name: tempo-ingester-zone-c
-    patch: |-
-      - op: replace
-        path: /spec/template/metadata/labels/name
-        value: tempo-ingester-zone-c

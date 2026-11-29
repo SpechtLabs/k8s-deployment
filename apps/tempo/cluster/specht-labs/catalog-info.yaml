@@ -5,7 +5,7 @@ kind: Component
 metadata:
   name: tempo
   title: Grafana Tempo
-  description: Multi-tenant trace store (tempo-distributed), zone-aware RF3 across hel1/nbg1/fsn1, with the metrics-generator.
+  description: Multi-tenant trace store (Tempo 3, tempo-distributed): distributors write to Kafka (Redpanda), block-builders and live-stores consume it, one per region; with the metrics-generator.
   annotations:
     argocd/app-name: tempo
     backstage.io/kubernetes-namespace: lgtm
@@ -23,7 +23,7 @@ metadata:
     - url: https://github.com/grafana/tempo
       title: grafana/tempo
       icon: github
-    - url: https://github.com/grafana/helm-charts/tree/main/charts/tempo-distributed
+    - url: https://github.com/grafana-community/helm-charts/tree/main/charts/tempo-distributed
       title: Helm chart
 spec:
   type: service
@@ -40,6 +40,9 @@ spec:
   consumesApis:
     # The metrics-generator writes span metrics to Mimir.
     - api:mimir-remote-write
+    # Distributors write spans to the tempo-traces topic; block-builders,
+    # live-stores and the metrics-generator read it.
+    - api:redpanda-kafka
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API

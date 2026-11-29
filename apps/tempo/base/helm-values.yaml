@@ -1,33 +1,22 @@
-# Right-sized single-replica Tempo (distributed) for homelab scale on cx23.
-# Carbon copy of apps/loki: RF1, one replica per component, and an explicit
-# MEMORY LIMIT on every pod (CPU requests only, no CPU limits). The cap is the
-# guardrail that makes a burst OOM-kill its own pod instead of the cx23 node (the
-# kubelet kill on 2026-06-10). Trace blocks live in Hetzner Object Storage.
+# Tempo 3 (grafana-community/helm-charts tempo-distributed 3.30.1, Tempo 3.1.1)
+# on specht-labs. Every pod has a memory limit and a CPU request, no CPU limit:
+# a burst OOM-kills its own pod, not the node (the kubelet kill on 2026-06-10).
+# Trace blocks live in Hetzner Object Storage.
+#
+# Write path since 2026-11-29: distributor -> Kafka topic tempo-traces on
+# Redpanda (apps/redpanda, replication factor 3, one broker per region) ->
+# block-builders (write blocks to the bucket) and live-stores (serve the
+# recent traces) -> backend-scheduler/-worker compact. No ingesters: the
+# topic is the write-ahead log, so losing a live-store or block-builder loses
+# no data; it catches up from its partition's offset.
 
 fullnameOverride: tempo
 
-# Multi-tenant: tenant is set by the X-Scope-OrgID header, injected by the
-# per-tenant HTTPRoutes in the cluster overlay (analog of loki auth_enabled).
+# Tenant from the X-Scope-OrgID header, set by the per-tenant HTTPRoutes.
 multitenancyEnabled: true
 
-# The chart's liveness probe hits /ready (60s delay, 3 failures). A cold start
-# isn't ready that fast: the compactor waits >=1m for ring stability and then
-# polls the whole blocklist; ingesters replay their WAL. Both got killed
-# mid-startup in a loop. Allow ~3 minutes before liveness gives up.
-tempo:
-  livenessProbe:
-    httpGet:
-      path: /ready
-      port: http-metrics
-    initialDelaySeconds: 60
-    periodSeconds: 10
-    timeoutSeconds: 5
-    failureThreshold: 12
-
 global:
-  # Injected into every component (chart scope covers distributor/ingester/
-  # querier/query-frontend/compactor/metrics-generator/gateway/...). expand-env
-  # resolves the ${AWS_*} placeholders in the storage config at runtime.
+  # expand-env resolves the ${AWS_*} placeholders in the storage config.
   extraArgs:
     - "-config.expand-env=true"
   extraEnvFrom:
@@ -54,23 +43,24 @@ traces:
     grpc:
       enabled: true
 
-# gRPC message cap for every component (default 4 MiB). The distributor forwards
-# each OTLP request to the ingesters as one gRPC push; once the spechtlabs tenant
-# went from ~240 to ~1,200+ spans/s (2026-11-24: Grafana Cloud's SLO recording
-# rules raised Mimir queries 17x, and Beyla traces every internal call they fan
-# out into), those pushes exceeded 4 MiB and the ingesters refused them
-# ("received message after decompression larger than max 4194304"): the
-# distributor answered the writer with 429.
+ingest:
+  kafka:
+    address: redpanda.redpanda.svc.cluster.local:9093
+    topic: tempo-traces
+    auto_create_topic_enabled: true
+    # One block-builder and one live-store per partition.
+    auto_create_topic_default_partitions: 3
+
+# gRPC message cap (default 4 MiB). Pushes past 4 MiB were refused with 429
+# once span volume grew 5x (2026-11-24).
 server:
   grpc_server_max_recv_msg_size: 16777216
   grpc_server_max_send_msg_size: 16777216
 
-# Enable metrics-generator processors for all tenants; without this no
-# service-graph / span RED metrics are produced.
 overrides:
   defaults:
-    # Live (not yet flushed) traces per tenant per ingester. Default 10000; the
-    # span surge above discarded spans as live_traces_exceeded.
+    # Live traces per tenant per live-store (Tempo 2: per ingester). Default
+    # 10000; a span surge discarded spans as live_traces_exceeded (2026-11-24).
     ingestion:
       max_traces_per_user: 50000
     metrics_generator:
@@ -78,46 +68,6 @@ overrides:
         - service-graphs
         - span-metrics
 
-ingester:
-  # Zone-aware RF3: 3 replicas total, one StatefulSet per zone (= per region), each
-  # PVC provisioned in-region. Survives a full region loss (2/3 zones keep quorum).
-  replicas: 3
-  config:
-    replication_factor: 3
-  zoneAwareReplication:
-    enabled: true
-    topologyKey: kubernetes.io/hostname
-    zones:
-      - name: zone-a
-        nodeSelector:
-          topology.kubernetes.io/region: hel1
-      - name: zone-b
-        nodeSelector:
-          topology.kubernetes.io/region: nbg1
-      - name: zone-c
-        nodeSelector:
-          topology.kubernetes.io/region: fsn1
-  persistence:
-    enabled: true                # keep the WAL across restarts
-    size: 10Gi
-    accessModes:
-      - ReadWriteOnce
-  # Heaviest component (in-memory trace blocks + WAL). Capped so a flush burst
-  # OOM-kills THIS pod, never the node. 768Mi was below what WAL replay +
-  # block completion needs: all 3 ingesters OOM-looped for 141 days. 2Gi was
-  # too: completing a 500 MB block (max_block_bytes) peaks past it, ~70 OOM
-  # kills per ingester in the week to 2026-11-24 (median use ~350Mi). cx33
-  # nodes (7.5 GiB, ~3-4 GiB used) have room for the spike.
-  resources:
-    requests:
-      cpu: 100m
-      memory: 512Mi
-    limits:
-      memory: 4Gi
-
-# Stateless read/write-path components run 2 replicas spread across regions (soft,
-# topologyKey=region) so a full region loss leaves one serving. The chart consumes
-# topologySpreadConstraints as a tpl string (overriding its zone-key default).
 distributor:
   replicas: 2
   topologySpreadConstraints: |
@@ -128,7 +78,7 @@ distributor:
         matchLabels:
           {{- include "tempo.selectorLabels" (dict "ctx" . "component" "distributor") | nindent 6 }}
   # 384Mi OOM-killed both replicas once pushes grew (16 MiB gRPC messages are
-  # buffered per in-flight request); median use ~170Mi.
+  # buffered per in-flight request); median use ~170Mi on Tempo 2.
   resources:
     requests:
       cpu: 50m
@@ -136,12 +86,60 @@ distributor:
     limits:
       memory: 1Gi
 
-compactor:
+# One per Kafka partition, one per region. Each consumes its partition and
+# writes blocks to the bucket; the Tempo 2 ingesters' block completion peaked
+# past 2Gi, so the same room here.
+blockBuilder:
+  replicas: 3
+  topologySpreadConstraints: |
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/region
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          {{- include "tempo.selectorLabels" (dict "ctx" . "component" "block-builder") | nindent 6 }}
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 4Gi
+
+# One per partition, one per region; holds the recent traces queriers ask for
+# until their blocks are in the bucket. Not zone-aware (that would be a full
+# set per zone, 9 pods): a live-store that's down hides its partition's last
+# minutes from queries until it has replayed them from Kafka.
+liveStore:
+  replicas: 3
+  topologySpreadConstraints: |
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/region
+      whenUnsatisfiable: DoNotSchedule
+      labelSelector:
+        matchLabels:
+          {{- include "tempo.selectorLabels" (dict "ctx" . "component" "live-store") | nindent 6 }}
+  persistence:
+    enabled: true
+    size: 10Gi
+  resources:
+    requests:
+      cpu: 100m
+      memory: 512Mi
+    limits:
+      memory: 4Gi
+
+backendScheduler:
+  resources:
+    requests:
+      cpu: 20m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
+
+# Compaction (the Tempo 2 compactor's job). Merging fresh blocks peaked at
+# 1.84Gi on Tempo 2 (2026-11-24); 3Gi.
+backendWorker:
   replicas: 1
-  # Compaction buffers rows from every input block: merging 4 fresh spechtlabs
-  # blocks (~640k traces, ~180MB parquet) OOM-killed it at 512Mi. Peaked at
-  # 1.84Gi of 2Gi on 2026-11-24 before span volume rose ~5x; 3Gi for the
-  # bigger merges.
   resources:
     requests:
       cpu: 50m
@@ -181,9 +179,8 @@ queryFrontend:
     limits:
       memory: 256Mi
 
-# RED metrics + service graphs from spans, remote-written to the in-cluster
-# Mimir (lgtm) under the spechtlabs tenant. Feeds service graphs / the
-# knowledge graph. In-cluster write, no auth; X-Scope-OrgID sets the tenant.
+# RED metrics and service graphs from spans, remote-written to the in-cluster
+# Mimir as tenant spechtlabs.
 metricsGenerator:
   enabled: true
   config:
@@ -199,8 +196,6 @@ metricsGenerator:
     limits:
       memory: 512Mi
 
-# nginx gateway (unified front door / future query entry). The tenant
-# HTTPRoutes target the OTLP/HTTP listener for ingestion.
 gateway:
   enabled: true
   replicas: 2
@@ -218,25 +213,15 @@ gateway:
     limits:
       memory: 128Mi
 
-# memcached query cache defaults are too big for cx23 and not needed at homelab
-# trace volume. Off for v1 (mirrors loki's caches-off decision).
 memcached:
   enabled: false
 
-minio:
-  enabled: false                 # blocks live in Hetzner Object Storage
+# Mimir's chart runs the one rollout-operator in lgtm.
+rollout_operator:
+  enabled: false
 
-# Loki needed a standalone ServiceMonitor (its chart's was CRD-capability-gated).
-# Tempo's metaMonitoring ServiceMonitor has no such gate, so it renders under
-# kustomize+helm directly. grafanaAgent stays off (no deprecated CRs). The
-# grafana-k8s-monitoring alloy-metrics collector scrapes these into the
-# self-hosted Mimir (prometheusOperatorObjects).
-#
-# Job names: the chart sets job=<namespace>/<component> (lgtm/ingester), and
-# Mimir's ServiceMonitors produce exactly the same jobs in the shared lgtm
-# namespace. Prefixed with tempo- so the Mimir and Tempo mixin dashboards
-# (components/grafana-dashboards/lgtm, hack/gen-lgtm-dashboards.py) each see
-# only their own pods.
+# Job names: <namespace>/tempo-<component>, so Mimir's and Tempo's jobs differ in
+# the shared namespace (docs/observability, scrape jobs and labels).
 metaMonitoring:
   serviceMonitor:
     enabled: true
@@ -245,5 +230,3 @@ metaMonitoring:
         regex: ([^/]+)/(.+)
         replacement: $1/tempo-$2
         targetLabel: job
-  grafanaAgent:
-    enabled: false
