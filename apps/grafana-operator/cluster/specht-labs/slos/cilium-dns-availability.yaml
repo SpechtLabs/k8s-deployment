@@ -1,4 +1,29 @@
 # SLO ciliumdnsavail: Cilium — DNS resolution. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+# Why, in full: Share of DNS queries from pods that got an answer through Cilium's DNS proxy:
+# responses with rcode "No Error" or "Non-Existent Domain" (NXDOMAIN is a valid answer, and search-
+# domain expansion produces lots of them) over all queries, from Hubble's dns metric (AAAA ignored).
+# Queries, not responses, are the total, because a query the proxy can't forward (kube-dns timed out
+# or unreachable) gets no response event at all; Hubble records it as a second query with verdict
+# ERROR, so it counts as bad. SERVFAIL, REFUSED and every other rcode count as bad. Queries the proxy
+# rejects by policy (rcode label "Policy denied") are left out of the total: the default-deny rule
+# allows every name (matchPattern "*"), so a rejection would be a deliberate policy change, not an
+# outage. Upstream failures for external names count too, since a pod sees them the same way. NO DATA
+# until the default-deny CiliumClusterwideNetworkPolicy (apps/cilium-network-policies, docs/network-
+# policies.md) is applied: only its DNS rule sends pod DNS through the proxy, and hubble_dns_* doesn't
+# exist before that. It then covers every pod outside kube-system; kube-system and host-network pods
+# aren't proxied and aren't measured. Baseline not measured yet: revisit the objective after 28 days
+# of data. destinationDatasource: uid: mimir-spechtlabs query: type: ratio ratio: successMetric:
+# prometheusMetric: hubble_dns_responses_total{rcode=~"No Error|Non-Existent Domain"} totalMetric:
+# prometheusMetric: hubble_dns_queries_total{rcode!="Policy denied"} groupByLabels: [] objectives: -
+# value: 0.995 window: 28d labels: - key: service_name value: cilium - key: team_name value: specht-
+# labs - key: tier value: platform - key: sli value: availability alerting: labels: - key: service
+# value: cilium fastBurn: labels: - key: severity value: critical annotations: - key: runbook_url
+# value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-
+# cilium-alert/#slo-ciliumdnsavail - key: summary value: 'DNS through the Cilium DNS proxy is failing
+# fast: pods cannot resolve names now.' slowBurn: labels: - key: severity value: warning annotations:
+# - key: runbook_url value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-
+# to/respond-to-a-cilium-alert/#slo-ciliumdnsavail - key: summary value: A share of DNS queries
+# through the Cilium DNS proxy has failed over hours.
 apiVersion: slo.ext.grafana.app/v1alpha1
 kind: SLO
 metadata:
@@ -6,60 +31,10 @@ metadata:
 spec:
   name: Cilium — DNS resolution
   description: >-
-    Share of DNS queries from pods that got an answer through Cilium's DNS proxy: responses with rcode "No
-    Error" or "Non-Existent Domain" (NXDOMAIN is a valid answer, and search-domain expansion produces lots of
-    them) over all queries, from Hubble's dns metric (AAAA ignored). Queries, not responses, are the total,
-    because a query the proxy can't forward (kube-dns timed out or unreachable) gets no response event at
-    all; Hubble records it as a second query with verdict ERROR, so it counts as bad. SERVFAIL, REFUSED and
-    every other rcode count as bad. Queries the proxy rejects by policy (rcode label "Policy denied") are
-    left out of the total: the default-deny rule allows every name (matchPattern "*"), so a rejection would
-    be a deliberate policy change, not an outage. Upstream failures for external names count too, since a
-    pod sees them the same way. NO DATA until the default-deny CiliumClusterwideNetworkPolicy
-    (apps/cilium-network-policies, docs/network-policies.md) is applied: only its DNS rule sends pod DNS
-    through the proxy, and hubble_dns_* doesn't exist before that. It then covers every pod outside
-    kube-system; kube-system and host-network pods aren't proxied and aren't measured. Baseline not measured
-    yet: revisit the objective after 28 days of data.
-  destinationDatasource:
-    uid: mimir-spechtlabs
-  query:
-    type: ratio
-    ratio:
-      successMetric:
-        prometheusMetric: hubble_dns_responses_total{rcode=~"No Error|Non-Existent Domain"}
-      totalMetric:
-        prometheusMetric: hubble_dns_queries_total{rcode!="Policy denied"}
-      groupByLabels: []
-  objectives:
-  - value: 0.995
-    window: 28d
-  labels:
-  - key: service_name
-    value: cilium
-  - key: team_name
-    value: specht-labs
-  - key: tier
-    value: platform
-  - key: sli
-    value: availability
-  alerting:
-    labels:
-    - key: service
-      value: cilium
-    fastBurn:
-      labels:
-      - key: severity
-        value: critical
-      annotations:
-      - key: runbook_url
-        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdnsavail
-      - key: summary
-        value: 'DNS through the Cilium DNS proxy is failing fast: pods cannot resolve names now.'
-    slowBurn:
-      labels:
-      - key: severity
-        value: warning
-      annotations:
-      - key: runbook_url
-        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdnsavail
-      - key: summary
-        value: A share of DNS queries through the Cilium DNS proxy has failed over hours.
+    Share of pod DNS queries answered through Cilium's DNS proxy: responses "No Error" or "Non-Existent
+    Domain" over all queries (Hubble dns metric, AAAA ignored). Queries are the total because a query
+    the proxy can't forward gets no response event, so timeouts count as bad; SERVFAIL, REFUSED and
+    other rcodes too. Queries rejected by policy are left out. NO DATA until the default-deny policy
+    (apps/cilium-network-policies) is applied: only its DNS rule sends pod DNS through the proxy. Then
+    covers every pod outside kube-system. Baseline not measured yet: revisit after 28 days. Full
+    reasoning in the file header (k8s-deployment slos/).

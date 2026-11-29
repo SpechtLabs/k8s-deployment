@@ -18,6 +18,8 @@ metadata:
     # Its tailnet identity: the lab-argocd egress proxy's tag.
     specht-labs.de/tailnet-src: tag:backstage
     specht-labs.de/cilium-ports: tcp:7007
+    # OpenTelemetry metrics (instrumentation.js), scraped by Alloy.
+    specht-labs.de/cilium-metrics-ports: tcp:9464
   tags: [developer-portal]
   links:
     - url: https://backstage.k8s.specht-labs.de
@@ -86,6 +88,8 @@ metadata:
     backstage.io/kubernetes-namespace: backstage
     backstage.io/kubernetes-label-selector: cnpg.io/cluster=backstage-db
     specht-labs.de/cilium-ports: tcp:5432
+    # CNPG's exporter (postgres-podmonitor.yaml), scraped by Alloy.
+    specht-labs.de/cilium-metrics-ports: tcp:9187
   tags: [database, postgresql]
 spec:
   type: database
