@@ -15,6 +15,8 @@ spec:
   endpointSelector:
     matchExpressions:
       - key: io.kubernetes.pod.namespace
+        operator: Exists
+      - key: io.kubernetes.pod.namespace
         operator: NotIn
         values:
           - kube-system
@@ -79,7 +81,6 @@ spec:
             app.kubernetes.io/part-of: argocd
   egress:
     # to entity:world
-    #   component:argocd-labk3s consumes api:tsidp-oidc (idp.sphinx-map.ts.net: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (*.github.io: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.jetstack.io: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.hetzner.cloud: no L7 proxy on this cluster, so the world)
@@ -90,6 +91,7 @@ spec:
     #   component:argocd-labk3s consumes api:helm-chart-repositories (auth.docker.io: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (production.cloudflare.docker.com: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:tsidp-oidc (idp.sphinx-map.ts.net: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s depends on component:github (github.com: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s depends on component:github (api.github.com: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s depends on component:github (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
@@ -100,7 +102,7 @@ spec:
             - port: "443"
               protocol: TCP
     # to entity:kube-apiserver
-    #   component:argocd-labk3s consumes api:labk3s-kubernetes-api
+    #   component:argocd-labk3s consumes api:labk3s-kubernetes-api-in-cluster
     - toEntities:
         - kube-apiserver
       toPorts:
@@ -211,7 +213,7 @@ spec:
               endPort: 7568
               protocol: TCP
     # to entity:kube-apiserver
-    #   component:ceph-csi-rbd consumes api:labk3s-kubernetes-api
+    #   component:ceph-csi-rbd consumes api:labk3s-kubernetes-api-in-cluster
     - toEntities:
         - kube-apiserver
       toPorts:
@@ -266,7 +268,7 @@ spec:
             app.kubernetes.io/instance: cert-manager
   egress:
     # to entity:kube-apiserver
-    #   component:cert-manager-labk3s consumes api:labk3s-kubernetes-api
+    #   component:cert-manager-labk3s consumes api:labk3s-kubernetes-api-in-cluster
     - toEntities:
         - kube-apiserver
       toPorts:
@@ -304,6 +306,14 @@ spec:
             io.kubernetes.pod.namespace: kube-system
             k8s-app: kube-dns
   egress:
+    # to entity:kube-apiserver
+    #   component:coredns-labk3s consumes api:labk3s-kubernetes-api-in-cluster
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     # to component:tailscale-labk3s
     #   component:coredns-labk3s consumes api:tailscale-labk3s-nameserver
     - toEndpoints:
@@ -315,14 +325,6 @@ spec:
               protocol: TCP
             - port: "1053"
               protocol: UDP
-    # to entity:kube-apiserver
-    #   component:coredns-labk3s consumes api:labk3s-kubernetes-api
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
     # its own pods
     - toEndpoints:
         - matchLabels:
@@ -352,9 +354,17 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
   egress:
+    # to entity:kube-apiserver
+    #   component:grafana-k8s-monitoring-labk3s consumes api:labk3s-kubernetes-api-in-cluster
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
     # to tailnet svc:lgtm
-    #   component:grafana-k8s-monitoring-labk3s consumes api:mimir-remote-write
     #   component:grafana-k8s-monitoring-labk3s consumes api:loki-push
+    #   component:grafana-k8s-monitoring-labk3s consumes api:mimir-remote-write
     #   component:grafana-k8s-monitoring-labk3s consumes api:tempo-otlp
     - toEndpoints:
         - matchLabels:
@@ -364,24 +374,6 @@ spec:
       toPorts:
         - ports:
             - port: "80"
-              protocol: TCP
-    # to entity:kube-apiserver
-    #   component:grafana-k8s-monitoring-labk3s consumes api:labk3s-kubernetes-api
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
-              protocol: TCP
-    # to component:argocd-labk3s
-    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: argocd
-            app.kubernetes.io/part-of: argocd
-      toPorts:
-        - ports:
-            - port: "8082"
               protocol: TCP
     # to component:ceph-csi-rbd
     #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
@@ -398,6 +390,16 @@ spec:
             - port: "8091"
               protocol: TCP
             - port: "8093"
+              protocol: TCP
+    # to component:argocd-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+      toPorts:
+        - ports:
+            - port: "8082"
               protocol: TCP
     # its own pods
     - toEndpoints:
@@ -454,6 +456,14 @@ spec:
     ingress: false
     egress: false
   ingress:
+    # from entity:world
+    #   allowed by component:tailscale-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "0"
+              protocol: UDP
     # from component:coredns-labk3s
     #   component:coredns-labk3s consumes api:tailscale-labk3s-nameserver
     - fromEndpoints:
@@ -465,14 +475,6 @@ spec:
             - port: "1053"
               protocol: TCP
             - port: "1053"
-              protocol: UDP
-    # from entity:world
-    #   allowed by component:tailscale-labk3s (specht-labs.de/cilium-allow)
-    - fromEntities:
-        - world
-      toPorts:
-        - ports:
-            - port: "0"
               protocol: UDP
     # its own pods
     - fromEndpoints:
@@ -489,6 +491,20 @@ spec:
             - port: "443"
               protocol: TCP
   egress:
+    # to entity:kube-apiserver
+    #   component:tailscale-labk3s consumes api:labk3s-kubernetes-api-in-cluster
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # to entity:world
+    #   component:tailscale-labk3s consumes api:tailscale-api (api.tailscale.com: no L7 proxy on this cluster, so the world)
+    #   component:tailscale-labk3s depends on resource:tailnet
+    #   every port: no specht-labs.de/cilium-ports
+    - toEntities:
+        - world
     # to component:argocd-labk3s
     #   allowed by component:argocd-labk3s (specht-labs.de/cilium-allow)
     - toEndpoints:
@@ -498,20 +514,6 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
-              protocol: TCP
-    # to entity:world
-    #   component:tailscale-labk3s consumes api:tailscale-api (api.tailscale.com: no L7 proxy on this cluster, so the world)
-    #   component:tailscale-labk3s depends on resource:tailnet
-    #   every port: no specht-labs.de/cilium-ports
-    - toEntities:
-        - world
-    # to entity:kube-apiserver
-    #   component:tailscale-labk3s consumes api:labk3s-kubernetes-api
-    - toEntities:
-        - kube-apiserver
-      toPorts:
-        - ports:
-            - port: "6443"
               protocol: TCP
     # its own pods
     - toEndpoints:
@@ -554,7 +556,7 @@ spec:
             app.kubernetes.io/instance: tka
   egress:
     # to entity:kube-apiserver
-    #   component:tka-labk3s consumes api:labk3s-kubernetes-api
+    #   component:tka-labk3s consumes api:labk3s-kubernetes-api-in-cluster
     - toEntities:
         - kube-apiserver
       toPorts:
@@ -592,8 +594,8 @@ spec:
     egress: false
   ingress:
     # from component:grafana-k8s-monitoring-labk3s, toward the tailnet
-    #   component:grafana-k8s-monitoring-labk3s consumes api:mimir-remote-write (svc:lgtm)
     #   component:grafana-k8s-monitoring-labk3s consumes api:loki-push (svc:lgtm)
+    #   component:grafana-k8s-monitoring-labk3s consumes api:mimir-remote-write (svc:lgtm)
     #   component:grafana-k8s-monitoring-labk3s consumes api:tempo-otlp (svc:lgtm)
     - fromEndpoints:
         - matchLabels:
