@@ -147,3 +147,27 @@ Once the fix is merged and `policies.yaml` on `main` has the missing allow:
 ## Check it worked
 
 After step 4, pods outside kube-system reach what the catalog says and nothing else: `hubble observe --type policy-verdict` shows `ALLOWED` for their usual flows, and the only drops are ones you expected.
+
+## labk3s {#labk3s}
+
+The same stages for `cilium:labk3s`, with what's different on the Pi cluster. As of 2026-11-29 none of it has been done: `policies.yaml` is rendered and committed next to [`policy/`](https://github.com/SpechtLabs/k8s-deployment/tree/main/apps/cilium-network-policies/cluster/labk3s/policy), no Application applies it, and the render has no problems. Read [labk3s: a policy without an L7 proxy](../explanation/labk3s-without-an-l7-proxy.md) first: `fqdn:` destinations are `world` there, and Hubble shows no names.
+
+**What you can't lean on.** labk3s's agent, operator and Hubble metrics have ServiceMonitors since 2026-11-29, which labk3s's Alloy scrapes into the `homelab` tenant, but on 2026-11-29 at 01:21 UTC `up{cluster="labk3s"}` in `mimir-homelab` had no Cilium targets yet. Check that they're there before you rely on the audit alert or the dashboards for labk3s. The DNS metrics stay empty either way, since there's no DNS proxy. There's no Hubble relay or UI. For the flows themselves, run `hubble observe` in each agent; it only sees its own node's flows, and on a busy node the ring buffer holds a few minutes:
+
+```sh
+for p in $(kubectl -n kube-system get pods -l k8s-app=cilium -o name); do
+  kubectl -n kube-system exec $p -c cilium-agent -- hubble observe --verdict AUDIT --last 4095
+done
+```
+
+A rollout or a node drain leaves pods talking to old pod addresses for a minute or two; Hubble shows those as `world 10.42.x.y` with `STALE_OR_UNROUTABLE_IP`, and they aren't policy gaps. Neither is a node that's down without its agent (clusterpi-worker3, tainted `node.kubernetes.io/out-of-service` since its PoE HAT died): Cilium forgets it, so Alloy's kubelet scrape of it shows as `world`, and a node without a running agent has no flows to show at all.
+
+1. **Audit mode.** `policyAuditMode: true` in [`apps/cilium/cluster/labk3s/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium/cluster/labk3s/helm-values.yaml). Argo CD's `cilium` Application rolls the agents. Check `kubectl -n kube-system get cm cilium-config -o jsonpath='{.data.policy-audit-mode}'` prints `true`.
+2. **Apply the policy.** A new Application, `argo-apps/labk3s/cilium-network-policies.yaml`, shaped like `argo-apps/labk3s/cilium.yaml`: `path: apps/cilium-network-policies/cluster/labk3s`, destination namespace `kube-system`, automated sync with prune and self-heal. The root `1-meta-labk3s` picks it up. `kubectl get ccnp` then lists `default-deny` and the `allow-*` policies in `policies.yaml`. Unlike specht-labs, DNS doesn't change here: there's no proxy to send it through.
+3. **Watch** with the loop above for a week, on every node, and expect gaps where the catalog doesn't know yet:
+    - php-web-hoster's rclone sync and seed job reach an object store whose address is still `REPLACE_ME` in `site.env`. Give the bucket a Resource with `cilium-dst` (and `dependsOn` it) before the app runs under enforcement.
+    - Argo CD's Dex reaches tsidp only at sign-in (rule `cilium:labk3s-argocd-tsidp-egress`), cert-manager's webhook only when cert-manager objects change, and ceph-csi-rbd's provisioner reaches the Ceph hosts only when it creates or deletes a volume. Do each once while you watch.
+    - `component:tailscale-labk3s` and `component:tka-labk3s` reach `world` on every port (`dependsOn: resource:tailnet`), as on specht-labs.
+4. **Enforce.** `policyAuditMode: false` once a week passes without a new `AUDIT` pair. `kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg endpoint list` shows enforcement `Enabled` outside kube-system.
+
+**Rolling back** works as above with labk3s's names. There's no ApplicationSet in between: the root `1-meta-labk3s` (Buckle applies it, with self-heal) owns the `cilium-network-policies` Application directly. For the break-glass, turn off the root's sync policy, then the Application's, then `kubectl delete ccnp default-deny`; the next Buckle run of the `argocd-root` workload (homelab) restores the root's sync policy, which is the way back to normal once the fix is merged. Audit mode back on, or a namespace in `spec.defaultDeny.exclude` of `cilium:labk3s`, are the slower options.

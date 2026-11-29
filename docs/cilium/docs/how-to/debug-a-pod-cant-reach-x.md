@@ -46,7 +46,7 @@ Use this when a pod on specht-labs times out or gets refused talking to another 
    kubectl get ccnp <allow-kind-name> -o yaml
    ```
 
-   An open pull request means the change isn't merged ([Review and merge it](review-and-merge-the-policy-pull-request.md)). Rendering your clones (`yarn cilium:render --flows`) shows the flow as the catalog has it now.
+   An open pull request means the change isn't merged ([Review and merge it](review-and-merge-the-policy-pull-request.md)). Rendering your clones (`yarn cilium:render --policy specht-labs --flows`, or `--policy labk3s`) shows the flow as the catalog has it now.
 7. For an FQDN destination, check the agent knows the name's addresses:
 
    ```sh

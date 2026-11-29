@@ -37,10 +37,10 @@ spec:
     type: freeform
     freeform:
       query: |-
-        sum(rate(cilium_forward_count_total[$__rate_interval]))
+        sum(rate(cilium_forward_count_total{cluster="specht-labs"}[$__rate_interval]))
         / (
-          sum(rate(cilium_forward_count_total[$__rate_interval]))
-          + (sum(rate(cilium_drop_count_total{reason!~"Policy denied|Policy denied by denylist|Unsupported L3 protocol|Unsupported L2 protocol|Stale or unroutable IP|Is a ClusterIP|Service backend not found"}[$__rate_interval])) or vector(0))
+          sum(rate(cilium_forward_count_total{cluster="specht-labs"}[$__rate_interval]))
+          + (sum(rate(cilium_drop_count_total{cluster="specht-labs", reason!~"Policy denied|Policy denied by denylist|Unsupported L3 protocol|Unsupported L2 protocol|Stale or unroutable IP|Is a ClusterIP|Service backend not found"}[$__rate_interval])) or vector(0))
         )
   objectives:
   - value: 0.999

@@ -44,6 +44,8 @@ signal is an SLO vs. a health target and why.
 | `cilium-datapath-delivery.yaml` | Cilium packets forwarded, not dropped for a non-policy, non-noise reason | 99.9% / 28d |
 | `cilium-dns-availability.yaml` | Pod DNS through Cilium's DNS proxy answered (NOERROR/NXDOMAIN); no data until default-deny is applied | 99.5% / 28d |
 | `cilium-endpoint-regeneration.yaml` | Cilium endpoint regenerations succeed (new pods and policy changes take effect) | 99% / 28d |
+| `cilium-labk3s-datapath-delivery.yaml` | labk3s twin of `ciliumdatapath` (id `ciliumdatapathlab`, `mimir-homelab`, `cluster="labk3s"`) | 99.9% / 28d |
+| `cilium-labk3s-endpoint-regeneration.yaml` | labk3s twin of `ciliumepregen` (id `ciliumepregenlab`, `mimir-homelab`); no DNS twin: labk3s has no DNS proxy | 99% / 28d |
 | `homelab-buckle-availability.yaml` | Buckle UI/API answers `/readyz` | 99.5% / 28d |
 | `homelab-tsidp-availability.yaml` | tsidp serves its OIDC discovery | 99.9% / 28d |
 | `homelab-home-assistant-availability.yaml` | Home Assistant answers | 99.5% / 28d |

@@ -22,9 +22,9 @@ spec:
     type: ratio
     ratio:
       successMetric:
-        prometheusMetric: cilium_endpoint_regenerations_total{outcome="success"}
+        prometheusMetric: cilium_endpoint_regenerations_total{cluster="specht-labs", outcome="success"}
       totalMetric:
-        prometheusMetric: cilium_endpoint_regenerations_total
+        prometheusMetric: cilium_endpoint_regenerations_total{cluster="specht-labs"}
       groupByLabels: []
   objectives:
   - value: 0.99

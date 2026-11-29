@@ -1,8 +1,17 @@
 # Endpoints and their flows
 
-Every endpoint of `cilium:specht-labs`, with what reaches it and what it reaches. Generated with `yarn cilium:render --json` from the catalog on 2026-11-29: 28 endpoints (24 under the default deny), 188 flows, 30 rendered policies, no problems. The live view is the **Endpoints** and **Flows** tabs of the Backstage [Network policy page](https://backstage.k8s.specht-labs.de/cilium); regenerate this page with [Check a policy change locally](../how-to/check-a-policy-change-locally.md).
+Every endpoint of each cluster's network policy, with what reaches it and what it reaches. Generated with `yarn cilium:render --json` from the catalog on 2026-11-29:
+
+- [`cilium:specht-labs`](#specht-labs): 28 endpoints (24 under the default deny), 188 flows, 30 rendered policies, no problems.
+- [`cilium:labk3s`](#labk3s): 7 endpoints (6 under the default deny), 48 flows, 9 rendered policies, no problems.
+
+The live view is the **Endpoints** and **Flows** tabs of the Backstage [Network policy page](https://backstage.k8s.specht-labs.de/cilium); regenerate this page with [Check a policy change locally](../how-to/check-a-policy-change-locally.md).
 
 Every endpoint's own pods also reach each other (`within`, on every port); the tables leave that out. `*` in Ports means every port. Endpoints marked *open* are in `kube-system`, outside the default deny: their policy only adds allows, and their flows matter on the other end.
+
+## specht-labs {#specht-labs}
+
+`cilium:specht-labs`, for `resource:specht-labs`: 28 endpoints (24 under the default deny), 188 flows, 30 rendered policies, no problems.
 
 | Endpoint | Pods (namespace/selector) | Policy | In | Out | Metrics ports |
 |---|---|---|---:|---:|---|
@@ -35,7 +44,7 @@ Every endpoint's own pods also reach each other (`within`, on every port); the t
 | [`resource:shared-gateway`](#resourceshared-gateway) | `envoy-gateway-system/gateway.networking.k8s.io/gateway-name=shared` | `allow-resource-shared-gateway` | 2 | 4 | - |
 | [`resource:tailnet-gateway`](#resourcetailnet-gateway) | `envoy-gateway-system/gateway.networking.k8s.io/gateway-name=tailnet` | `allow-resource-tailnet-gateway` | 1 | 6 | - |
 
-## component:argocd {#componentargocd}
+### component:argocd {#componentargocd}
 
 Argo CD. Pods: `argocd/app.kubernetes.io/part-of=argocd`.
 
@@ -62,7 +71,7 @@ Argo CD. Pods: `argocd/app.kubernetes.io/part-of=argocd`.
 | out, to | `fqdn:api.github.com` | tcp:443 | `component:argocd` depends on `component:github` |
 | out, to | `fqdn:*.githubusercontent.com` | tcp:443 | `component:argocd` depends on `component:github` |
 
-## component:backstage {#componentbackstage}
+### component:backstage {#componentbackstage}
 
 Backstage. Pods: `backstage/app.kubernetes.io/name=backstage`.
 
@@ -84,7 +93,7 @@ Backstage. Pods: `backstage/app.kubernetes.io/name=backstage`.
 | out, to | `fqdn:docs.hetzner.cloud` | tcp:443 | rule `cilium:backstage-api-definitions` |
 | out, to | `fqdn:api.tailscale.com` | tcp:443 | rule `cilium:backstage-api-definitions` |
 
-## component:bogen-web {#componentbogen-web}
+### component:bogen-web {#componentbogen-web}
 
 bogen-web. Pods: `bogen-web/app.kubernetes.io/name=bogen-web`.
 
@@ -92,7 +101,7 @@ bogen-web. Pods: `bogen-web/app.kubernetes.io/name=bogen-web`.
 |---|---|---|---|
 | in, from | `resource:shared-gateway` | tcp:8080 | `component:bogen-web` is exposed through `resource:shared-gateway` |
 
-## component:cert-checker {#componentcert-checker}
+### component:cert-checker {#componentcert-checker}
 
 cert-checker. Pods: `cert-checker/app.kubernetes.io/instance=cert-checker`.
 
@@ -118,7 +127,7 @@ cert-checker. Pods: `cert-checker/app.kubernetes.io/instance=cert-checker`.
 | out, to | `fqdn:c.pki.goog` | tcp:80 | rule `cilium:cert-checker-revocation` |
 | out, to | `fqdn:i.pki.goog` | tcp:80 | rule `cilium:cert-checker-revocation` |
 
-## component:cert-manager {#componentcert-manager}
+### component:cert-manager {#componentcert-manager}
 
 cert-manager (specht-labs). Pods: `cert-manager/app.kubernetes.io/instance=cert-manager`.
 
@@ -133,7 +142,7 @@ cert-manager (specht-labs). Pods: `cert-manager/app.kubernetes.io/instance=cert-
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:cert-manager` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `fqdn:*.ns.cloudflare.com` | udp:53, tcp:53 | rule `cilium:cert-manager-propagation-check` |
 
-## component:cilium {#componentcilium}
+### component:cilium {#componentcilium}
 
 Cilium. Pods: `kube-system/app.kubernetes.io/part-of=cilium`. In kube-system: left out of the default deny.
 
@@ -143,7 +152,7 @@ Cilium. Pods: `kube-system/app.kubernetes.io/part-of=cilium`. In kube-system: le
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:cilium` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:cilium` consumes `api:specht-labs-kubernetes-api` |
 
-## component:cloudnative-pg {#componentcloudnative-pg}
+### component:cloudnative-pg {#componentcloudnative-pg}
 
 CloudNativePG. Pods: `cnpg-system/app.kubernetes.io/name in (cloudnative-pg,plugin-barman-cloud)`.
 
@@ -155,7 +164,7 @@ CloudNativePG. Pods: `cnpg-system/app.kubernetes.io/name in (cloudnative-pg,plug
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:cloudnative-pg` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `resource:backstage-db` | tcp:8000 | rule `cilium:cnpg-instances` |
 
-## component:cluster-api-operator {#componentcluster-api-operator}
+### component:cluster-api-operator {#componentcluster-api-operator}
 
 Cluster API Operator. Pods: `{capi-operator-system,capi-system,capi-kubeadm-bootstrap-system,capi-kubeadm-control-plane-system,caph-system}/control-plane in (controller-manager,caph-controller-manager)`.
 
@@ -170,7 +179,7 @@ Cluster API Operator. Pods: `{capi-operator-system,capi-system,capi-kubeadm-boot
 | out, to | `fqdn:api.github.com` | tcp:443 | `component:cluster-api-operator` depends on `component:github` |
 | out, to | `fqdn:*.githubusercontent.com` | tcp:443 | `component:cluster-api-operator` depends on `component:github` |
 
-## component:envoy-gateway {#componentenvoy-gateway}
+### component:envoy-gateway {#componentenvoy-gateway}
 
 Envoy Gateway. Pods: `envoy-gateway-system/app.kubernetes.io/name in (gateway-helm,envoy)`.
 
@@ -182,7 +191,7 @@ Envoy Gateway. Pods: `envoy-gateway-system/app.kubernetes.io/name in (gateway-he
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:envoy-gateway` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:envoy-gateway` consumes `api:specht-labs-kubernetes-api` |
 
-## component:external-dns {#componentexternal-dns}
+### component:external-dns {#componentexternal-dns}
 
 external-dns. Pods: `external-dns/app.kubernetes.io/instance=external-dns`.
 
@@ -193,7 +202,7 @@ external-dns. Pods: `external-dns/app.kubernetes.io/instance=external-dns`.
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:external-dns` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:external-dns` consumes `api:specht-labs-kubernetes-api` |
 
-## component:gibson {#componentgibson}
+### component:gibson {#componentgibson}
 
 gibson. Pods: `gibson/app.kubernetes.io/name=gibson`.
 
@@ -201,7 +210,7 @@ gibson. Pods: `gibson/app.kubernetes.io/name=gibson`.
 |---|---|---|---|
 | in, from | `resource:shared-gateway` | tcp:2222 | `component:gibson` is exposed through `resource:shared-gateway` |
 
-## component:grafana-k8s-monitoring {#componentgrafana-k8s-monitoring}
+### component:grafana-k8s-monitoring {#componentgrafana-k8s-monitoring}
 
 Grafana k8s-monitoring (specht-labs). Pods: `monitoring/app.kubernetes.io/instance!=hcloud-exporter`.
 
@@ -241,7 +250,7 @@ Grafana k8s-monitoring (specht-labs). Pods: `monitoring/app.kubernetes.io/instan
 | out, to | `entity:host` | * | rule `cilium:scrape-nodes` |
 | out, to | `entity:remote-node` | * | rule `cilium:scrape-nodes` |
 
-## component:grafana-operator {#componentgrafana-operator}
+### component:grafana-operator {#componentgrafana-operator}
 
 grafana-operator. Pods: `grafana-operator/*`.
 
@@ -251,7 +260,7 @@ grafana-operator. Pods: `grafana-operator/*`.
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:grafana-operator` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:grafana-operator` consumes `api:specht-labs-kubernetes-api` |
 
-## component:hcloud-ccm {#componenthcloud-ccm}
+### component:hcloud-ccm {#componenthcloud-ccm}
 
 Hetzner Cloud controller manager. Pods: `kube-system/app.kubernetes.io/instance=hcloud-ccm`. In kube-system: left out of the default deny.
 
@@ -261,7 +270,7 @@ Hetzner Cloud controller manager. Pods: `kube-system/app.kubernetes.io/instance=
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:hcloud-ccm` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:hcloud-ccm` consumes `api:specht-labs-kubernetes-api` |
 
-## component:hcloud-csi {#componenthcloud-csi}
+### component:hcloud-csi {#componenthcloud-csi}
 
 Hetzner Cloud CSI driver. Pods: `kube-system/app in (hcloud-csi,hcloud-csi-controller)`. In kube-system: left out of the default deny.
 
@@ -271,7 +280,7 @@ Hetzner Cloud CSI driver. Pods: `kube-system/app in (hcloud-csi,hcloud-csi-contr
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:hcloud-csi` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:hcloud-csi` consumes `api:specht-labs-kubernetes-api` |
 
-## component:hcloud-exporter {#componenthcloud-exporter}
+### component:hcloud-exporter {#componenthcloud-exporter}
 
 hcloud-exporter. Pods: `monitoring/app.kubernetes.io/instance=hcloud-exporter`.
 
@@ -280,7 +289,7 @@ hcloud-exporter. Pods: `monitoring/app.kubernetes.io/instance=hcloud-exporter`.
 | in, from | `component:grafana-k8s-monitoring` | tcp:9501 | metrics scrape (`cilium-metrics-ports`) |
 | out, to | `fqdn:api.hetzner.cloud` | tcp:443 | `component:hcloud-exporter` consumes `api:hetzner-cloud-api` |
 
-## component:loki {#componentloki}
+### component:loki {#componentloki}
 
 Grafana Loki. Pods: `lgtm/app.kubernetes.io/instance=loki`.
 
@@ -293,7 +302,7 @@ Grafana Loki. Pods: `lgtm/app.kubernetes.io/instance=loki`.
 | out, to | `fqdn:hel1.your-objectstorage.com` | tcp:443 | `component:loki` depends on `resource:specht-labs-loki-chunks` |
 | out, to | `fqdn:*.hel1.your-objectstorage.com` | tcp:443 | `component:loki` depends on `resource:specht-labs-loki-chunks` |
 
-## component:metrics-server {#componentmetrics-server}
+### component:metrics-server {#componentmetrics-server}
 
 metrics-server. Pods: `kube-system/app.kubernetes.io/instance=metrics-server`. In kube-system: left out of the default deny.
 
@@ -303,7 +312,7 @@ metrics-server. Pods: `kube-system/app.kubernetes.io/instance=metrics-server`. I
 | out, to | `entity:kube-apiserver` | tcp:6443, tcp:443 | `component:metrics-server` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:metrics-server` consumes `api:specht-labs-kubernetes-api` |
 
-## component:mimir {#componentmimir}
+### component:mimir {#componentmimir}
 
 Grafana Mimir. Pods: `lgtm/app.kubernetes.io/instance=mimir`.
 
@@ -316,7 +325,7 @@ Grafana Mimir. Pods: `lgtm/app.kubernetes.io/instance=mimir`.
 | out, to | `fqdn:hel1.your-objectstorage.com` | tcp:443 | `component:mimir` depends on `resource:specht-labs-mimir-blocks` |
 | out, to | `fqdn:*.hel1.your-objectstorage.com` | tcp:443 | `component:mimir` depends on `resource:specht-labs-mimir-blocks` |
 
-## component:pyroscope {#componentpyroscope}
+### component:pyroscope {#componentpyroscope}
 
 Grafana Pyroscope. Pods: `lgtm/app.kubernetes.io/instance=pyroscope`.
 
@@ -331,7 +340,7 @@ Grafana Pyroscope. Pods: `lgtm/app.kubernetes.io/instance=pyroscope`.
 | out, to | `fqdn:hel1.your-objectstorage.com` | tcp:443 | `component:pyroscope` depends on `resource:specht-labs-pyroscope` |
 | out, to | `fqdn:*.hel1.your-objectstorage.com` | tcp:443 | `component:pyroscope` depends on `resource:specht-labs-pyroscope` |
 
-## component:static-pages {#componentstatic-pages}
+### component:static-pages {#componentstatic-pages}
 
 StaticPages. Pods: `static-pages/app.kubernetes.io/instance=static-pages`.
 
@@ -345,7 +354,7 @@ StaticPages. Pods: `static-pages/app.kubernetes.io/instance=static-pages`.
 | out, to | `fqdn:cdn.specht-labs.de` | tcp:443 | `component:static-pages` depends on `resource:cedi-testing` |
 | out, to | `fqdn:f003.backblazeb2.com` | tcp:443 | `component:static-pages` depends on `resource:cedi-testing` |
 
-## component:tailscale {#componenttailscale}
+### component:tailscale {#componenttailscale}
 
 Tailscale operator (specht-labs). Pods: `tailscale/*`.
 
@@ -358,7 +367,7 @@ Tailscale operator (specht-labs). Pods: `tailscale/*`.
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:tailscale` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `entity:world` | * | `component:tailscale` depends on `resource:tailnet` |
 
-## component:tempo {#componenttempo}
+### component:tempo {#componenttempo}
 
 Grafana Tempo. Pods: `lgtm/app.kubernetes.io/instance=tempo`.
 
@@ -372,7 +381,7 @@ Grafana Tempo. Pods: `lgtm/app.kubernetes.io/instance=tempo`.
 | out, to | `fqdn:hel1.your-objectstorage.com` | tcp:443 | `component:tempo` depends on `resource:specht-labs-tempo-traces` |
 | out, to | `fqdn:*.hel1.your-objectstorage.com` | tcp:443 | `component:tempo` depends on `resource:specht-labs-tempo-traces` |
 
-## component:tka {#componenttka}
+### component:tka {#componenttka}
 
 TKA (specht-labs). Pods: `tka-system/app.kubernetes.io/instance=tka`.
 
@@ -383,7 +392,7 @@ TKA (specht-labs). Pods: `tka-system/app.kubernetes.io/instance=tka`.
 | out, to | `cidr:91.98.221.216/32` | tcp:6443, tcp:443 | `component:tka` consumes `api:specht-labs-kubernetes-api` |
 | out, to | `entity:world` | * | `component:tka` depends on `resource:tailnet` |
 
-## component:tunnel-hornberg {#componenttunnel-hornberg}
+### component:tunnel-hornberg {#componenttunnel-hornberg}
 
 tunnel-hornberg. Pods: `tunnel-hornberg/app.kubernetes.io/name=tunnel-hornberg`.
 
@@ -391,7 +400,7 @@ tunnel-hornberg. Pods: `tunnel-hornberg/app.kubernetes.io/name=tunnel-hornberg`.
 |---|---|---|---|
 | in, from | `resource:shared-gateway` | tcp:8080 | `component:tunnel-hornberg` is exposed through `resource:shared-gateway` |
 
-## resource:backstage-db {#resourcebackstage-db}
+### resource:backstage-db {#resourcebackstage-db}
 
 Backstage database. Pods: `backstage/cnpg.io/cluster=backstage-db`.
 
@@ -405,7 +414,7 @@ Backstage database. Pods: `backstage/cnpg.io/cluster=backstage-db`.
 | out, to | `entity:kube-apiserver` | tcp:6443 | rule `cilium:cnpg-instances-kubernetes-api` |
 | out, to | `cidr:91.98.221.216/32` | tcp:6443 | rule `cilium:cnpg-instances-kubernetes-api` |
 
-## resource:shared-gateway {#resourceshared-gateway}
+### resource:shared-gateway {#resourceshared-gateway}
 
 shared Gateway (public). Pods: `envoy-gateway-system/gateway.networking.k8s.io/gateway-name=shared`.
 
@@ -418,7 +427,7 @@ shared Gateway (public). Pods: `envoy-gateway-system/gateway.networking.k8s.io/g
 | out, to | `component:static-pages` | tcp:8080, tcp:8081 | `component:static-pages` is exposed through `resource:shared-gateway` |
 | out, to | `component:tunnel-hornberg` | tcp:8080 | `component:tunnel-hornberg` is exposed through `resource:shared-gateway` |
 
-## resource:tailnet-gateway {#resourcetailnet-gateway}
+### resource:tailnet-gateway {#resourcetailnet-gateway}
 
 tailnet Gateway. Pods: `envoy-gateway-system/gateway.networking.k8s.io/gateway-name=tailnet`.
 
@@ -432,10 +441,129 @@ tailnet Gateway. Pods: `envoy-gateway-system/gateway.networking.k8s.io/gateway-n
 | out, to | `component:pyroscope` | tcp:4040 | `component:pyroscope` is exposed through `resource:tailnet-gateway` |
 | out, to | `component:tempo` | tcp:8080, tcp:4317, tcp:4318 | `component:tempo` is exposed through `resource:tailnet-gateway` |
 
-## Tailscale egress proxies {#tailnet-egress}
+### Tailscale egress proxies {#tailnet-egress}
 
 Not an endpoint: the Tailscale operator's egress proxies in `tailscale`, one policy per consumer namespace (`allow-tailnet-egress-<namespace>`), selected by `tailscale.com/parent-resource-type=svc` and `tailscale.com/parent-resource-ns=<consumer namespace>`.
 
 | From | Tailnet destination | Ports | Because |
 |---|---|---|---|
 | `component:backstage` | `svc:labk3s-argocd-api` | tcp:443 | `component:backstage` consumes `api:argocd-labk3s-api` |
+
+## labk3s {#labk3s}
+
+`cilium:labk3s`, for `resource:labk3s`: 7 endpoints (6 under the default deny), 48 flows, 9 rendered policies, no problems. Its cluster has no L7 proxy (`spec.l7Proxy: false`): every `fqdn:` destination is rendered as `entity:world` on the same ports, and DNS isn't proxied ([why](../explanation/labk3s-without-an-l7-proxy.md)).
+
+| Endpoint | Pods (namespace/selector) | Policy | In | Out | Metrics ports |
+|---|---|---|---:|---:|---|
+| [`component:argocd-labk3s`](#labk3s-componentargocd-labk3s) | `argocd/app.kubernetes.io/part-of=argocd` | `allow-component-argocd-labk3s` | 2 | 16 | tcp:8082 |
+| [`component:ceph-csi-rbd`](#labk3s-componentceph-csi-rbd) | `ceph-csi-rbd/app=ceph-csi-rbd` | `allow-component-ceph-csi-rbd` | 1 | 4 | tcp:8080, tcp:8090, tcp:8091, tcp:8093 |
+| [`component:cert-manager-labk3s`](#labk3s-componentcert-manager-labk3s) | `cert-manager/app.kubernetes.io/instance=cert-manager` | `allow-component-cert-manager-labk3s` | 2 | 1 | - |
+| [`component:coredns-labk3s`](#labk3s-componentcoredns-labk3s) (open) | `kube-system/k8s-app=kube-dns` | `allow-component-coredns-labk3s` | 0 | 2 | - |
+| [`component:grafana-k8s-monitoring-labk3s`](#labk3s-componentgrafana-k8s-monitoring-labk3s) | `monitoring/*` | `allow-component-grafana-k8s-monitoring-labk3s` | 0 | 8 | - |
+| [`component:tailscale-labk3s`](#labk3s-componenttailscale-labk3s) | `tailscale/*` | `allow-component-tailscale-labk3s` | 3 | 5 | - |
+| [`component:tka-labk3s`](#labk3s-componenttka-labk3s) | `tka-system/app.kubernetes.io/instance=tka` | `allow-component-tka-labk3s` | 0 | 2 | - |
+
+### component:argocd-labk3s {#labk3s-componentargocd-labk3s}
+
+Argo CD (labk3s). Pods: `argocd/app.kubernetes.io/part-of=argocd`.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| in, from | `component:tailscale-labk3s` | tcp:8080 | `cilium-allow` on `component:argocd-labk3s` |
+| in, from | `component:grafana-k8s-monitoring-labk3s` | tcp:8082 | metrics scrape (`cilium-metrics-ports`) |
+| out, to | `fqdn:idp.sphinx-map.ts.net`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:tsidp-oidc` |
+| out, to | `fqdn:*.github.io`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:charts.jetstack.io`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:charts.hetzner.cloud`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:charts.specht-labs.de`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:helm.cilium.io`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:pkgs.tailscale.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:registry-1.docker.io`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:auth.docker.io`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:production.cloudflare.docker.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `fqdn:*.githubusercontent.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:argocd-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `fqdn:github.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` depends on `component:github` |
+| out, to | `fqdn:api.github.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` depends on `component:github` |
+| out, to | `fqdn:*.githubusercontent.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` depends on `component:github` |
+| out, to | `component:tailscale-labk3s` | tcp:443 | rule `cilium:labk3s-argocd-tsidp-egress` |
+
+### component:ceph-csi-rbd {#labk3s-componentceph-csi-rbd}
+
+Ceph CSI (RBD). Pods: `ceph-csi-rbd/app=ceph-csi-rbd`.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| in, from | `component:grafana-k8s-monitoring-labk3s` | tcp:8080, tcp:8090, tcp:8091, tcp:8093 | metrics scrape (`cilium-metrics-ports`) |
+| out, to | `cidr:100.105.212.35/32` | tcp:3300, tcp:6789, tcp:6800-7479, tcp:7481-7568 | `component:ceph-csi-rbd` consumes `api:ceph-rbd` |
+| out, to | `cidr:100.107.71.68/32` | tcp:3300, tcp:6789, tcp:6800-7479, tcp:7481-7568 | `component:ceph-csi-rbd` consumes `api:ceph-rbd` |
+| out, to | `cidr:100.118.224.54/32` | tcp:3300, tcp:6789, tcp:6800-7479, tcp:7481-7568 | `component:ceph-csi-rbd` consumes `api:ceph-rbd` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:ceph-csi-rbd` consumes `api:labk3s-kubernetes-api` |
+
+### component:cert-manager-labk3s {#labk3s-componentcert-manager-labk3s}
+
+cert-manager (labk3s). Pods: `cert-manager/app.kubernetes.io/instance=cert-manager`.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| in, from | `entity:kube-apiserver` | tcp:10250 | `cilium-allow` on `component:cert-manager-labk3s` |
+| in, from | `entity:remote-node` | tcp:10250 | `cilium-allow` on `component:cert-manager-labk3s` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:cert-manager-labk3s` consumes `api:labk3s-kubernetes-api` |
+
+### component:coredns-labk3s {#labk3s-componentcoredns-labk3s}
+
+CoreDNS (labk3s). Pods: `kube-system/k8s-app=kube-dns`. In kube-system: left out of the default deny.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| out, to | `component:tailscale-labk3s` | udp:1053, tcp:1053 | `component:coredns-labk3s` consumes `api:tailscale-labk3s-nameserver` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:coredns-labk3s` consumes `api:labk3s-kubernetes-api` |
+
+### component:grafana-k8s-monitoring-labk3s {#labk3s-componentgrafana-k8s-monitoring-labk3s}
+
+Grafana k8s-monitoring (labk3s). Pods: `monitoring/*`.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| out, to | tailnet `svc:lgtm` (egress proxy) | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:mimir-remote-write` |
+| out, to | tailnet `svc:lgtm` (egress proxy) | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:loki-push` |
+| out, to | tailnet `svc:lgtm` (egress proxy) | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:tempo-otlp` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:grafana-k8s-monitoring-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `component:argocd-labk3s` | tcp:8082 | metrics scrape (`cilium-metrics-ports`) |
+| out, to | `component:ceph-csi-rbd` | tcp:8080, tcp:8090, tcp:8091, tcp:8093 | metrics scrape (`cilium-metrics-ports`) |
+| out, to | `entity:host` | tcp:10250, tcp:8681, tcp:9962, tcp:9963, tcp:9965 | rule `cilium:labk3s-scrape-nodes` |
+| out, to | `entity:remote-node` | tcp:10250, tcp:8681, tcp:9962, tcp:9963, tcp:9965 | rule `cilium:labk3s-scrape-nodes` |
+
+### component:tailscale-labk3s {#labk3s-componenttailscale-labk3s}
+
+Tailscale operator (labk3s). Pods: `tailscale/*`.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| in, from | `component:coredns-labk3s` | udp:1053, tcp:1053 | `component:coredns-labk3s` consumes `api:tailscale-labk3s-nameserver` |
+| in, from | `entity:world` | udp:* | `cilium-allow` on `component:tailscale-labk3s` |
+| in, from | `component:argocd-labk3s` | tcp:443 | rule `cilium:labk3s-argocd-tsidp-egress` |
+| out, to | `component:argocd-labk3s` | tcp:8080 | `cilium-allow` on `component:argocd-labk3s` |
+| out, to | `fqdn:api.tailscale.com`, as `entity:world` | tcp:443 | `component:tailscale-labk3s` consumes `api:tailscale-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:tailscale-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:world` | * | `component:tailscale-labk3s` depends on `resource:tailnet` |
+| out, to | `entity:host` | udp:5351, udp:1900 | rule `cilium:labk3s-tailscale-portmapper` |
+
+### component:tka-labk3s {#labk3s-componenttka-labk3s}
+
+TKA (labk3s). Pods: `tka-system/app.kubernetes.io/instance=tka`.
+
+| | Peer | Ports | Because |
+|---|---|---|---|
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:tka-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:world` | * | `component:tka-labk3s` depends on `resource:tailnet` |
+
+### Tailscale egress proxies {#labk3s-tailnet-egress}
+
+Not an endpoint: the Tailscale operator's egress proxies in `tailscale`, one policy per consumer namespace (`allow-tailnet-egress-<namespace>`), selected by `tailscale.com/parent-resource-type=svc` and `tailscale.com/parent-resource-ns=<consumer namespace>`.
+
+| From | Tailnet destination | Ports | Because |
+|---|---|---|---|
+| `component:grafana-k8s-monitoring-labk3s` | `svc:lgtm` | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:mimir-remote-write` |
+| `component:grafana-k8s-monitoring-labk3s` | `svc:lgtm` | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:loki-push` |
+| `component:grafana-k8s-monitoring-labk3s` | `svc:lgtm` | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:tempo-otlp` |

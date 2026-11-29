@@ -33,3 +33,13 @@ As of 2026-11-29:
 `cnpg-instances-kubernetes-api` names an API as a destination: the renderer resolves it to the API's `cilium-dst`, so it gives two flows, to `entity:kube-apiserver` and to `cidr:91.98.221.216/32`.
 
 The old `scrape-pods` rule (Alloy to every endpoint on every port) is gone; `specht-labs.de/cilium-metrics-ports` replaced it. A `policies.yaml` that still says `rule cilium:scrape-pods` predates that change.
+
+### labk3s
+
+In [`cluster/labk3s/policy/rules.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/labk3s/policy/rules.yaml), `target: cilium:labk3s`. Rule names are catalog-wide, so these start with `labk3s-`.
+
+| Rule | From | To | Ports | Why it's a rule |
+|---|---|---|---|---|
+| `labk3s-scrape-nodes` | `component:grafana-k8s-monitoring-labk3s` | `entity:host`, `entity:remote-node` | tcp:10250, 8681, 9962, 9963, 9965 | the kubelets, the ceph-csi-rbd nodeplugin and Cilium's agent, operator and Hubble metrics run on the host network |
+| `labk3s-tailscale-portmapper` | `component:tailscale-labk3s` | `entity:host` | udp:5351, 1900 | tailscaled in each proxy asks its default gateway, the node's `cilium_host`, for a port mapping (NAT-PMP/PCP, UPnP) |
+| `labk3s-argocd-tsidp-egress` | `component:argocd-labk3s` | `component:tailscale-labk3s` | tcp:443 | Dex reaches tsidp through the `k3s-idp-egress` proxy, whose Service is in `tailscale`, not in `argocd`, so `tailnetEgress` doesn't find it |

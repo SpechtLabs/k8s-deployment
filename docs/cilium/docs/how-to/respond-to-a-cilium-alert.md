@@ -1,8 +1,13 @@
 # Respond to a Cilium alert
 
-Use this when Grafana notifies or pages about Cilium on specht-labs. Every alert rule's `runbook_url` points at its section here: the anchor is the rule's uid (`#cil-agents-down`), and for the SLOs' burn-rate alerts it's `#slo-<SLO name>` (`#slo-ciliumdatapath`). The sections are in the order of the rule file. The full list with queries and thresholds is in [Alerts and SLOs](../reference/alerts-and-slos.md).
+Use this when Grafana notifies or pages about Cilium on specht-labs or labk3s. Every alert rule's `runbook_url` points at its section here: the anchor is the rule's uid (`#cil-agents-down`), and for the SLOs' burn-rate alerts it's `#slo-<SLO name>` (`#slo-ciliumdatapath`). labk3s's rules are the same rules with `-lab` on the uid and *(labk3s)* in the title (*Cilium (labk3s) — many agents down*, `cil-agents-down-lab`), and they link to the same section as their specht-labs twin; so do its SLOs (`ciliumdatapathlab` to `#slo-ciliumdatapath`). Every alert carries a `cluster` label. Where a check differs on labk3s, the section says so under **On labk3s**. The sections are in the order of the rule file. The full list with queries and thresholds is in [Alerts and SLOs](../reference/alerts-and-slos.md).
 
-**Before you start:** kubectl access to specht-labs (`KUBECONFIG=~/.kube/configs/specht-labs`, which the k8s-deployment `mise.toml` sets) and Grafana at <https://spechtlabs.grafana.net>. The rules live in *Infrastructure > Kubernetes Platform*, groups `specht-labs-cilium` and `specht-labs-cilium-policy`; the SLO alerts in *Grafana SLO*. Open the dashboard that fits:
+**Before you start:** kubectl access to the cluster the alert names, and Grafana at <https://spechtlabs.grafana.net>.
+
+- specht-labs: `KUBECONFIG=~/.kube/configs/specht-labs`, which the k8s-deployment `mise.toml` sets. Rule groups `specht-labs-cilium` and `specht-labs-cilium-policy`; data source *Mimir (spechtlabs)*.
+- labk3s: `export KUBECONFIG=~/.kube/configs/labk3s` (fish: `set -x KUBECONFIG ~/.kube/configs/labk3s`), since `mise.toml` points at specht-labs. Rule groups `labk3s-cilium` and `labk3s-cilium-policy`; data source *Mimir (homelab)*, where the series carry `cluster="labk3s"`.
+
+The rules live in *Infrastructure > Kubernetes Platform*, the SLO alerts in *Grafana SLO*. Open the dashboard that fits, and pick the data source for the cluster (the cluster variable follows it):
 
 - [Cilium / Agent & operator](https://spechtlabs.grafana.net/d/cilium-agent-operator) for the agent, operator, maps, drops and health;
 - [Cilium / Network policy](https://spechtlabs.grafana.net/d/cilium-network-policy) for verdicts, DNS and policy health.
@@ -17,8 +22,19 @@ kubectl -n kube-system exec $agent -c cilium-agent -- cilium-dbg status
 
 (In fish: `set node <node>` and `set agent (kubectl -n kube-system get pod ...)`.) The commands below use `$agent`. `kubectl exec ds/cilium` picks an arbitrary agent, which is fine for cluster-wide questions and wrong for anything per node.
 
+!!! info "What's different on labk3s"
+    labk3s runs Cilium as the CNI only ([`apps/cilium/cluster/labk3s/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium/cluster/labk3s/helm-values.yaml); [labk3s: a policy without an L7 proxy](../explanation/labk3s-without-an-l7-proxy.md) says why):
+
+    - **No hubble-relay and no Hubble UI.** `hubble observe` runs inside one agent and sees only its node, so repeat it in the agent of each node in question. There is no *hubble-relay down* rule for labk3s.
+    - **No L7 or DNS proxy** (`l7Proxy: false`; Envoy can't run on the Pi 4 kernel). No DNS rule, no `toFQDNs`, no `hubble_dns_*`: the two DNS alerts and the DNS SLO exist only for specht-labs, and flows to the world carry IPs, never names.
+    - **No cilium-envoy** DaemonSet, and k3s's kube-proxy stays (`kubeProxyReplacement: false`); Cilium still translates ClusterIPs for pod traffic.
+    - **One operator replica** (two on specht-labs).
+    - **VXLAN over the tailnet:** between the nodes' Tailscale addresses on `tailscale0`, UDP 8472, MTU 1280. The agents reach the API server through `svc:labk3s` (`labk3s.sphinx-map.ts.net:6443`). Trouble between the nodes is usually tailscaled or the tailnet policy, not the LAN.
+    - **Five Raspberry Pis:** `clusterpi-leader` (Pi 5, 8 GB) and `clusterpi-worker1` to `clusterpi-worker4` (Pi 4; worker3 and worker4 have 2 GB). Agents start slower than on specht-labs, and memory is tight on the 2 GB workers.
+    - Node problems in general are the [labk3s runbook](https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/)'s (*labk3s — node NotReady*, *labk3s — telemetry missing*).
+
 !!! note "Quiet until the metrics and the default deny arrive"
-    Every rule here treats no data as OK. The `cilium_*` and `hubble_*` metrics first reach Mimir with the commit that enables the ServiceMonitors, and the DNS and policy-verdict series only once the default deny is applied ([Roll out the default deny](roll-out-the-default-deny.md)). Until then, the rules on those series can't fire; *Cilium — metrics stopped* is the rule that notices when they go missing again.
+    Every rule here treats no data as OK. The `cilium_*` and `hubble_*` metrics first reach Mimir with the commit that enables the ServiceMonitors (on each cluster), and the DNS and policy-verdict series only once the default deny is applied ([Roll out the default deny](roll-out-the-default-deny.md)). Until then, the rules on those series can't fire; *Cilium — metrics stopped* is the rule that notices when they go missing again. The rules on kube-state-metrics (DaemonSet, Deployment, restarts) work from the start on both clusters.
 
 The [Hubble how-to](watch-flows-with-hubble.md) has the flow-watching commands in more detail, and Hubble UI for the cluster-wide view.
 
@@ -51,11 +67,13 @@ The [Hubble how-to](watch-flows-with-hubble.md) has the flow-watching commands i
    The agent and Hubble listen on the node's host network (`:9962`, `:9965`). Alloy reaches them as `host` or `remote-node`, which the rule entity `cilium:scrape-nodes` allows once the default deny is on. If someone narrowed that rule, this alert is the first sign.
 4. Metrics turned off on purpose (a values change): the rule keeps firing for a day, until the series fall out of its one-day window. Silence it for that day.
 
+**On labk3s:** the same ServiceMonitors, scraped by labk3s's own Alloy (`monitoring` namespace there), which ships to `mimir-homelab`. If every labk3s metric is gone, not only Cilium's, *labk3s — telemetry missing* fires too: start with [that runbook](https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#labk3s-telemetry-missing).
+
 **Check:** the *Agents up / nodes* stat on *Cilium / Agent & operator* shows every node again.
 
 ## Cilium — agent not ready on every node {#cil-agents-not-ready}
 
-**Fires:** DaemonSet `cilium` or `cilium-envoy` has had fewer ready pods than nodes for 10 minutes (kube-state-metrics). Warning. The `daemonset` label says which.
+**Fires:** DaemonSet `cilium` or `cilium-envoy` has had fewer ready pods than nodes for 10 minutes, not counting NotReady nodes or nodes tainted `node.kubernetes.io/out-of-service` (kube-state-metrics). Warning. The `daemonset` label says which. A NotReady node's agent is the node alert's business, and an out-of-service node is down on purpose, so neither counts here.
 
 **Impact:** a node without a ready agent starts no new pods (no CNI) and stops getting policy, Service and identity updates. Without `cilium-envoy`, L7 policy and visibility fail on that node. A rollout replaces two pods at a time, each for under a minute, so a rollout alone doesn't last 10 minutes.
 
@@ -70,9 +88,11 @@ The [Hubble how-to](watch-flows-with-hubble.md) has the flow-watching commands i
 2. Act on what you find:
     - **OOMKilled** at the memory limit: raise it in [`apps/cilium/base/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium/base/helm-values.yaml) (`resources.limits.memory`, 512Mi for the agent; `envoy.resources`, 256Mi). The policy and FQDN state grow with the default deny. Keep the CPU limits off: a throttled agent stalls the datapath.
     - **CrashLoopBackOff** with an error in the log: the log's last lines before the exit usually name it (a BPF map, the API server, a config key a new version removed).
-    - **The node is NotReady:** that's the platform's node alert, not Cilium's.
+    - **Pending:** `describe` says why the pod can't be scheduled or started (node resources, an image pull).
 
-**Check:** `kubectl -n kube-system get ds cilium cilium-envoy` shows READY equal to DESIRED (9).
+**On labk3s:** only the `cilium` DaemonSet (no Envoy). The memory limit is 512Mi in [`apps/cilium/cluster/labk3s/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium/cluster/labk3s/helm-values.yaml); on worker3 and worker4 (2 GB) the node can run out before the limit does, so look at `kubectl describe node <node>` too. Pulling the agent image onto a Pi takes minutes, so a fresh node or a version bump can keep an agent unready for a while.
+
+**Check:** `kubectl -n kube-system get ds cilium cilium-envoy` shows READY equal to DESIRED (9); on labk3s `kubectl -n kube-system get ds cilium`, 5.
 
 ## Cilium — many agents down {#cil-agents-down}
 
@@ -103,7 +123,9 @@ The [Hubble how-to](watch-flows-with-hubble.md) has the flow-watching commands i
 
 4. If a change caused it, revert the commit and let Argo CD sync the `cilium` Application. Don't edit the DaemonSet by hand: Argo CD's self-heal puts it back.
 
-**Check:** `kubectl -n kube-system get ds cilium` shows 9 ready, and the alert resolves.
+**On labk3s:** three of the five agents, not counting nodes tainted `node.kubernetes.io/out-of-service` (down on purpose, like clusterpi-worker3 with its dead PoE HAT in November 2026; *Cilium — metrics stopped* and the peer rules skip them too). There is no Hetzner: the Pis sit together at home behind one UPS, so several nodes NotReady at once is power, the LAN or the tailnet (`tailscale status` on a node that answers). A change to `apps/cilium/cluster/labk3s/` is the other suspect; labk3s's own Argo CD syncs it.
+
+**Check:** `kubectl -n kube-system get ds cilium` shows 9 ready (5 on labk3s), and the alert resolves.
 
 ## Cilium — agent restarted {#cil-agent-restarted}
 
@@ -119,6 +141,8 @@ The [Hubble how-to](watch-flows-with-hubble.md) has the flow-watching commands i
 
 2. **OOMKilled:** raise the memory limit in `apps/cilium/base/helm-values.yaml`. The policy maps and the FQDN cache are what grows.
 3. Anything else: the log's last lines say why. One restart that doesn't come back is noise; two in a day isn't.
+
+**On labk3s:** only `cilium-agent` (no Envoy), and there's no DNS proxy, so a restart stalls new pods on that node rather than DNS. There's no restart baseline yet. An OOMKilled agent on worker3 or worker4 (2 GB) can be the node's memory as much as the 512Mi limit.
 
 **Check:** the restart count in `kubectl -n kube-system get pods -l k8s-app=cilium` stays put for an hour, and the alert resolves on its own an hour after the restart.
 
@@ -136,11 +160,13 @@ kubectl -n kube-system logs deploy/cilium-operator --tail=100
 
 The operator runs on the host network. A pod stuck Pending can mean no node has its ports free or fits its scheduling rules; the events in `describe` say which. A crash loop shows its reason in the log.
 
-**Check:** `kubectl -n kube-system get deploy cilium-operator` shows 2/2.
+**On labk3s:** one replica (with `ipam: kubernetes` it only garbage-collects), so any restart leaves none for a moment; 5 minutes without one is not a restart.
+
+**Check:** `kubectl -n kube-system get deploy cilium-operator` shows 2/2 (1/1 on labk3s).
 
 ## Cilium — hubble-relay down {#cil-relay-down}
 
-**Fires:** Deployment `hubble-relay` has had no available replica for 15 minutes. Warning.
+**Fires:** Deployment `hubble-relay` has had no available replica for 15 minutes. Warning. specht-labs only: labk3s has no hubble-relay.
 
 **Impact:** Hubble UI and cluster-wide flow queries stop working, and those are what the audit-mode review leans on. The Hubble metrics, and the policy alerts built on them, come from each agent and keep working, as does `hubble observe` inside an agent.
 
@@ -176,6 +202,16 @@ Usually the relay can't reach the agents' Hubble peer service (`hubble-peer`, po
 2. Only health endpoints fail: the tunnel between the nodes. VXLAN is UDP 8472 between the node addresses; check the Hetzner firewall and network for that node.
 3. Node addresses fail too: the node's network link. `kubectl get nodes -o wide` for its internal address, then the node's network in the Hetzner console.
 
+**On labk3s:** the node addresses are the nodes' tailnet addresses (`100.x`), and the VXLAN runs between them over `tailscale0`. So `nodes` failing means the tailnet between the two nodes, `health endpoints` alone the VXLAN in it (UDP 8472, allowed by the k3s nodes' tailnet grant, `api:labk3s-node-mesh` in SpechtLabs/homelab `modules/k3s-server`). On the node (`ssh` to it):
+
+```sh
+tailscale status            # is the peer there, direct or via DERP?
+tailscale ping <peer node>  # does the tailnet reach it?
+ip -d link show cilium_vxlan
+```
+
+A peer missing from `tailscale status` or only reachable through DERP for long: tailscaled on that node. Every peer failing at once after a change to the tailnet policy: the grant.
+
 **Check:** `cilium-health status --probe` on that node shows every peer reachable.
 
 ## Cilium — agents can't reach their peers {#cil-network-partition}
@@ -195,6 +231,8 @@ Usually the relay can't reach the agents' Hubble peer service (`hubble-peer`, po
    All misses point at one location: that location's link. All misses point at one node: that node.
 3. Nothing changed at Hetzner and no node stands out: a Cilium change that touched routing (`routingMode`, `tunnelProtocol`, `MTU` in the values). Revert it.
 
+**On labk3s:** at least three of the five agents. The Pis sit on one LAN, but their VXLAN goes over Tailscale, so suspect the tailnet first: a change to the tailnet policy in SpechtLabs/homelab, tailscaled on the nodes, or Tailscale's coordination service (<https://status.tailscale.com>). `tailscale status` on two nodes shows whether they still see each other. A change to `MTU` (1280 is `tailscale0`'s) or the tunnel settings in [`apps/cilium/cluster/labk3s/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium/cluster/labk3s/helm-values.yaml) is the Cilium-side suspect.
+
 **Check:** the *Unreachable nodes* and *Unreachable health endpoints* stats on *Cilium / Agent & operator* drop to 0.
 
 ## Cilium — controllers failing {#cil-controllers-failing}
@@ -208,6 +246,8 @@ kubectl -n kube-system exec $agent -c cilium-agent -- cilium-dbg status --all-co
 ```
 
 The failing ones show their last error. It usually points at the API server (timeouts, throttling) or a CRD the agent can't write. If the API server is fine and the error persists, restart that one agent: `kubectl -n kube-system delete $agent`. The DaemonSet replaces it.
+
+**On labk3s:** the agents reach the API server through `svc:labk3s` on the tailnet, not a ClusterIP, so API errors in the controllers can be the node's tailnet. The SLO `hlk3sapiavail` and `kubectl get --raw /readyz` (it answers 401 without credentials; with your kubeconfig, `ok`) tell an API outage from one node's problem.
 
 **Check:** `cilium-dbg status` shows `Controller Status: N/N healthy`.
 
@@ -270,6 +310,8 @@ A stuck `restoring` endpoint usually belongs to a pod that's gone; deleting the 
 2. For the rendered policies (`app.kubernetes.io/managed-by=backstage`), don't fix the file. Find what changed in the last merged policy pull request (`gh pr list --repo SpechtLabs/k8s-deployment --head backstage/cilium-network-policies --state merged --limit 1`), then fix the catalog entry it came from, or the renderer if the rule is valid catalog input that Cilium refuses. [Check the change locally](check-a-policy-change-locally.md) before pushing.
 3. If the rejected change locks something out now, revert the merge commit as an emergency stop (see [Review and merge the policy pull request](review-and-merge-the-policy-pull-request.md#if-it-didnt)).
 
+**On labk3s:** the rendered policy is [`apps/cilium-network-policies/cluster/labk3s/`](https://github.com/SpechtLabs/k8s-deployment/tree/main/apps/cilium-network-policies/cluster/labk3s), from the pull request on `backstage/cilium-network-policies-labk3s`. labk3s has no L7 proxy, so a rule with an L7 section (`rules.dns`, `rules.http`) can't be enforced there. The renderer leaves them out because the policy entity says `spec.l7Proxy: false`; check that the rejected policy has no DNS rule or `toFQDNs` before anything else ([labk3s: a policy without an L7 proxy](../explanation/labk3s-without-an-l7-proxy.md)).
+
 **Check:** *Policy change failures* on *Cilium / Network policy* stays at 0 after the fix syncs.
 
 ## Cilium — BPF policy map almost full {#cil-policy-map-pressure}
@@ -287,7 +329,7 @@ A stuck `restoring` endpoint usually belongs to a pod that's gone; deleting the 
    ```
 
 2. Broad `toFQDNs` or `toCIDR` rules (every IP a name resolves to becomes an identity) and identity churn fill it. Narrow the catalog entry behind the endpoint's policy: give it ports, or fewer, tighter `fqdn:` destinations.
-3. If the policy is right and just large, raise `bpf.policyMapMax` in `apps/cilium/base/helm-values.yaml`. That rolls every agent.
+3. If the policy is right and just large, raise `bpf.policyMapMax` in `apps/cilium/base/helm-values.yaml` (labk3s: `apps/cilium/cluster/labk3s/helm-values.yaml`). That rolls every agent.
 
 **Check:** *BPF map pressure* on *Cilium / Agent & operator* shows the map under 80 %.
 
@@ -305,13 +347,13 @@ By map:
 - `cilium_lb*` (Service maps): `bpf.lbMapMax`.
 - `cilium_ipcache*`: one entry per IP the agent knows; grows with pods and with FQDN-resolved addresses.
 
-All of these go in `apps/cilium/base/helm-values.yaml`, and changing them rolls every agent. Some map sizes only take effect when the agent recreates the map; read the Cilium docs for the setting before relying on a restart.
+All of these go in `apps/cilium/base/helm-values.yaml` (labk3s: `apps/cilium/cluster/labk3s/helm-values.yaml`), and changing them rolls every agent. Some map sizes only take effect when the agent recreates the map; read the Cilium docs for the setting before relying on a restart. `bpf.mapDynamicSizeRatio` (chart default 0.0025) sizes the maps by node memory, so on labk3s the 2 GB Pis (worker3, worker4) have the smallest.
 
 **Check:** `cilium-dbg map list` shows the map well under its size, and *BPF map pressure* drops.
 
 ## Cilium — packets dropped (not policy) {#cil-drops-non-policy}
 
-**Fires:** the datapath on a node has dropped more than 0.5 packets per second for 15 minutes for one reason other than policy. Warning. The `reason` label names it. Left out as this cluster's background: *Stale or unroutable IP* (pod churn), *Unsupported L3 protocol* (IPv6 on an IPv4 cluster), and *IGMP/Multicast handled* and *Punt to proxy*, which aren't drops. Policy drops belong to the `specht-labs-cilium-policy` group.
+**Fires:** the datapath on a node has dropped more than 0.5 packets per second for 15 minutes for one reason other than policy. Warning. The `reason` label names it. Left out as this cluster's background: *Stale or unroutable IP* (pod churn), *Unsupported L3 protocol* (IPv6 on an IPv4 cluster), and *IGMP/Multicast handled* and *Punt to proxy*, which aren't drops. Policy drops belong to the `specht-labs-cilium-policy` group (`labk3s-cilium-policy`).
 
 1. See the drops and who sends them:
 
@@ -324,13 +366,15 @@ All of these go in `apps/cilium/base/helm-values.yaml`, and changing them rolls 
     - *CT: Map insertion failed*: see *Cilium — BPF map almost full*.
     - *Service backend not found*: a Service without ready endpoints. That's the app's problem; find it from the destination in step 1.
     - *FIB lookup failed*, *No tunnel/encapsulation endpoint*: routing between nodes; see *Cilium — peers unreachable*.
-    - A reason that's new and harmless here: add it to the rule's exclusion list in `grafanaalertrules-cilium.yaml`, and to the SLO's (`slos/cilium-datapath-delivery.yaml`) if it counts there.
+    - A reason that's new and harmless here: add it to the rule's exclusion list in [`hack/gen-cilium-alert-rules.py`](https://github.com/SpechtLabs/k8s-deployment/blob/main/hack/gen-cilium-alert-rules.py) and rerun it (it writes both clusters' rule files), and to the SLOs' (`slos/cilium-datapath-delivery.yaml`, `slos/cilium-labk3s-datapath-delivery.yaml`) if it counts there.
+
+**On labk3s:** the same exclusions; labk3s's own background reasons weren't measured when the rules were written, so expect to add one. *FIB lookup failed* and *No tunnel/encapsulation endpoint* point at the tailnet between the nodes (see *Cilium — peers unreachable*). With no relay, run the `hubble observe` above in the agent of the node the alert names.
 
 **Check:** *Agent drops by reason and direction* on *Cilium / Network policy* shows the reason gone or below 0.5/s.
 
 ## Cilium — DNS proxy failing {#cil-dns-proxy-errors}
 
-**Fires:** the agent's DNS proxy on one node has had a timeout from upstream or failed itself (`proxyErr`) for more than 5 % of queries, for 10 minutes. Only counts on a node with at least 0.05 queries per second. Warning. Quiet until the default deny's DNS rule sends queries to the proxy.
+**Fires:** the agent's DNS proxy on one node has had a timeout from upstream or failed itself (`proxyErr`) for more than 5 % of queries, for 10 minutes. Only counts on a node with at least 0.05 queries per second. Warning. Quiet until the default deny's DNS rule sends queries to the proxy. specht-labs only: labk3s has no DNS proxy.
 
 **Impact:** every pod outside `kube-system` resolves through the proxy once the default deny is applied, and `toFQDNs` learns addresses from it. Pods on that node see DNS timeouts, and connections to FQDN-allowed destinations fail.
 
@@ -353,7 +397,7 @@ All of these go in `apps/cilium/base/helm-values.yaml`, and changing them rolls 
 
 ## Cilium — DNS answers failing {#cil-dns-servfail}
 
-**Fires:** more than 5 % of the DNS responses Hubble saw at the DNS proxy, cluster-wide, have been SERVFAIL for 15 minutes (with at least 0.05 responses per second). Warning. Quiet until the default deny's DNS rule is in.
+**Fires:** more than 5 % of the DNS responses Hubble saw at the DNS proxy, cluster-wide, have been SERVFAIL for 15 minutes (with at least 0.05 responses per second). Warning. Quiet until the default deny's DNS rule is in. specht-labs only: labk3s has no DNS proxy, so Hubble sees no DNS there.
 
 **Impact:** usually CoreDNS can't reach its upstream for external names. `toFQDNs` names then resolve to nothing and those connections fail.
 
@@ -393,6 +437,8 @@ All of these go in `apps/cilium/base/helm-values.yaml`, and changing them rolls 
 
 This alert fires only in audit mode, so nothing is broken yet. If audit mode is already off and the flow is being dropped, see *Network policy — denied traffic rising* and, if it can't wait, [Break-glass](roll-out-the-default-deny.md#break-glass).
 
+**On labk3s:** group `labk3s-cilium-policy`, and the policy is `cilium:labk3s` ([its rollout](roll-out-the-default-deny.md#labk3s)). No Hubble UI: run `hubble observe` in the agent of the source's node (egress) or the destination's (ingress). A `reserved:world` destination is an IP, never a name, because there's no DNS proxy; the render allows an `fqdn:` destination as the world on its ports, so a world flow on a port the source has an `fqdn:` destination for is already allowed.
+
 **Check:** the pair doesn't come back in the hour after the merged policy syncs, and *Top pairs by AUDIT verdicts* on *Cilium / Network policy* no longer lists it.
 
 ## Network policy — denied traffic rising {#cil-policy-denied-rise}
@@ -411,6 +457,8 @@ This alert fires only in audit mode, so nothing is broken yet. If audit mode is 
 3. Fix it in the catalog ([Allow a new flow](allow-a-new-flow.md)) and merge Backstage's pull request.
 4. If it can't wait for Backstage's pull request, turn the default deny off with [Break-glass](roll-out-the-default-deny.md#break-glass) (seconds), or put audit mode back on (minutes); the other options are under [Roll back](roll-out-the-default-deny.md#roll-back).
 
+**On labk3s:** the same, in group `labk3s-cilium-policy`, with `hubble observe` per agent (no relay). The policy pull request comes from `backstage/cilium-network-policies-labk3s`.
+
 **Check:** `hubble observe --type policy-verdict --verdict DROPPED` no longer shows the pair, and the alert resolves after 10 minutes.
 
 ## Cilium — Datapath delivery (SLO) {#slo-ciliumdatapath}
@@ -427,11 +475,13 @@ This alert fires only in audit mode, so nothing is broken yet. If audit mode is 
 
 2. Then follow *Cilium — packets dropped (not policy)* above for that reason and node.
 
+**On labk3s:** SLO `ciliumdatapathlab` (*Cilium (labk3s) — Datapath delivery*, the same 99.9 % and exclusions) links here. Run the query on `mimir-homelab` with `cluster="labk3s"`.
+
 **Check:** the drop rate for that reason falls back, and the SLO's burn rate drops below 1 in the SLO view.
 
 ## Cilium — DNS resolution (SLO) {#slo-ciliumdnsavail}
 
-**Fires:** the error budget of SLO `ciliumdnsavail` (*Cilium — DNS resolution*, 99.5 % over 28 days) burns too fast. Fast burn critical, slow burn warning. No data until the default deny is applied.
+**Fires:** the error budget of SLO `ciliumdnsavail` (*Cilium — DNS resolution*, 99.5 % over 28 days) burns too fast. Fast burn critical, slow burn warning. No data until the default deny is applied. specht-labs only: labk3s has no DNS proxy, so no DNS SLO.
 
 **Measures:** DNS responses with rcode *No Error* or *Non-Existent Domain* over all queries through the DNS proxy (`hubble_dns_responses_total` over `hubble_dns_queries_total`, AAAA ignored, queries the proxy rejected by policy left out). A query the proxy can't forward gets no response at all and counts as bad. It covers every pod outside `kube-system`; kube-system and host-network pods don't go through the proxy.
 
@@ -460,5 +510,7 @@ This alert fires only in audit mode, so nothing is broken yet. If audit mode is 
    ```
 
    Then follow *Cilium — endpoint regeneration failing* on that node.
+
+**On labk3s:** SLO `ciliumepregenlab` (*Cilium (labk3s) — Endpoint regeneration*, 99 %) links here. Run the query on `mimir-homelab` with `cluster="labk3s"`.
 
 **Check:** no new failures in the query above, and the burn rate drops below 1.

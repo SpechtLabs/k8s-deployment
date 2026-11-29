@@ -37,7 +37,7 @@ What the rendered policy does:
 | The policy entity | `cilium:specht-labs`, `kind: Cilium`, `type: policy` | [`policy/policy.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/specht-labs/policy/policy.yaml) |
 | Rule entities | flows the relations can't express | [`policy/rules.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/specht-labs/policy/rules.yaml) |
 | The renderer | Backstage's cilium plugins | SpechtLabs/backstage [`plugins/cilium-backend`](https://github.com/SpechtLabs/backstage/tree/main/plugins/cilium-backend) |
-| Monitoring | 5 dashboards, 19 alert rules, 3 SLOs | `apps/grafana-operator/cluster/specht-labs/` |
+| Monitoring | 5 dashboards (either cluster), 19 + 16 alert rules, 3 + 2 SLOs (specht-labs + labk3s) | `apps/grafana-operator/cluster/specht-labs/` |
 
 In Backstage: the **Network policy** page in the sidebar ([`/cilium`](https://backstage.k8s.specht-labs.de/cilium)) shows the policy's endpoints, flows, rules, problems and the rendered file. The Network policy tab of [`cilium:specht-labs`](https://backstage.k8s.specht-labs.de/catalog/default/cilium/specht-labs) shows the same. Component, Resource and API pages carry a Network policy card: what reaches the entity, and what it reaches.
 
@@ -56,4 +56,4 @@ The four sections:
 - [Reference](reference/index.md): the deployment, annotations, entities, flows, dashboards, alerts, metrics.
 - [Explanation](explanation/index.md): why the policy and the monitoring look the way they do.
 
-Related: [Backstage](https://backstage.k8s.specht-labs.de/catalog/default/component/backstage) (which renders the policy) and the [tailnet](https://backstage.k8s.specht-labs.de/docs/default/system/tailnet/), whose policy Backstage renders the same way. labk3s runs Cilium too, as the CNI only and without network policy: its values are in `apps/cilium/cluster/labk3s/`, and these docs don't cover it.
+Related: [Backstage](https://backstage.k8s.specht-labs.de/catalog/default/component/backstage) (which renders the policy) and the [tailnet](https://backstage.k8s.specht-labs.de/docs/default/system/tailnet/), whose policy Backstage renders the same way. labk3s runs Cilium too, as the CNI only (values in `apps/cilium/cluster/labk3s/`), and has its own rendered policy, `cilium:labk3s` ([`policy/`](https://github.com/SpechtLabs/k8s-deployment/tree/main/apps/cilium-network-policies/cluster/labk3s/policy)), not applied yet. The same dashboards, alert rules and SLOs cover it (homelab tenant); what differs in its policy is in [labk3s: a policy without an L7 proxy](explanation/labk3s-without-an-l7-proxy.md).

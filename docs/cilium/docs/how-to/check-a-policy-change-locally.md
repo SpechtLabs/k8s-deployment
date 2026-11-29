@@ -14,12 +14,12 @@ Use this before pushing a catalog change that touches the specht-labs network po
 
    ```sh
    cd ~/src/gh/SpechtLabs/backstage
-   mise exec -- yarn cilium:render --flows \
+   mise exec -- yarn cilium:render --policy specht-labs --flows \
      --out /tmp/policies.yaml --json /tmp/cilium-overview.json \
      ../k8s-deployment ~/src/gh/cedi/homelab ../backstage_resources
    ```
 
-   The first line is the summary, `specht-labs network policy: 246 entities, 28 endpoints (24 under the default deny), 188 flows, 30 policies, 2902 lines` on 2026-11-29. Then every endpoint with its selector and flow counts (`(open)` marks the ones in kube-system), then under `flows:` every flow with its ports and reason, then `problems:` if there are any:
+   `--policy` picks the policy the output and `--out` are about; without it the renderer takes the first by name, which is `labk3s`. For labk3s, `--policy labk3s` and compare with `apps/cilium-network-policies/cluster/labk3s/policies.yaml` in step 3. `--json` always holds every policy. The first line is the summary, `specht-labs network policy: 251 entities, 28 endpoints (24 under the default deny), 188 flows, 30 policies, 2902 lines` on 2026-11-29. Then every endpoint with its selector and flow counts (`(open)` marks the ones in kube-system), then under `flows:` every flow with its ports and reason, then `problems:` if there are any:
 
    ```text
    flows:
@@ -44,5 +44,5 @@ Your flow is in the `flows:` list with the reason you meant, the diff contains o
 - `skipped a document in <file>`: a YAML error in that file; Backstage would skip it too.
 - `<ref> is defined twice; keeping the first`: the same entity in two places, often a copy in a clone's untracked file.
 - `warning: ... consumes api:X, which isn't in the catalog`: a typo in `consumesApis`, or the API lives in a repo you didn't pass.
-- To look at one endpoint as Backstage's UI does: `jq '.policies[0].endpoints[] | select(.entityRef=="component:default/<name>")' /tmp/cilium-overview.json`, and its flows by id in `.policies[0].flows`.
+- To look at one endpoint as Backstage's UI does: `jq '.policies[] | select(.name=="specht-labs") | .endpoints[] | select(.entityRef=="component:default/<name>")' /tmp/cilium-overview.json`, and its flows by id in that policy's `.flows`.
 - The render can't tell whether Cilium accepts the manifests. `kubectl apply --dry-run=server -f /tmp/policies.yaml` asks the API server to validate them without applying anything.

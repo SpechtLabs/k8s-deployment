@@ -57,4 +57,4 @@ Node names change when Cluster API replaces a node; `kubectl get nodes -L topolo
 
 ## labk3s
 
-labk3s runs the same chart version with its own values (`apps/cilium/cluster/labk3s/`): CNI only, no kube-proxy replacement, no Envoy (the Pi kernels' 39-bit address space), VXLAN over `tailscale0` with MTU 1280, Hubble in the agent only. No network policy.
+labk3s runs the same chart version with its own values (`apps/cilium/cluster/labk3s/`): CNI only, no kube-proxy replacement, no Envoy (the Pi kernels' 39-bit address space), VXLAN over `tailscale0` with MTU 1280, Hubble in the agent only. Its network policy is `cilium:labk3s`, rendered to `apps/cilium-network-policies/cluster/labk3s/policies.yaml` and not applied yet ([Roll out the default deny](../how-to/roll-out-the-default-deny.md#labk3s)).

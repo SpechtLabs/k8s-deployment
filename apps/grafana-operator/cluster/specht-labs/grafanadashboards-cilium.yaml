@@ -2,8 +2,10 @@
 # components/grafana-dashboards/cilium/ and is delivered via configMapRef
 # (ConfigMaps generated there). instanceSelector binds them to the external
 # Grafana Cloud instance defined in grafana.yaml; folderRef puts them in the
-# "Kubernetes Platform" folder. Their ${datasource} variable defaults to
-# Mimir (spechtlabs) / uid mimir-spechtlabs.
+# "Kubernetes Platform" folder. They cover both Cilium clusters: the
+# ${datasource} variable offers Mimir (spechtlabs) (default, cluster
+# specht-labs) and Mimir (homelab) (cluster labk3s), and the cluster variable
+# follows it.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
 metadata:

@@ -16,6 +16,8 @@ configMapGenerator:
       - cilium-datapath-delivery.yaml
       - cilium-dns-availability.yaml
       - cilium-endpoint-regeneration.yaml
+      - cilium-labk3s-datapath-delivery.yaml
+      - cilium-labk3s-endpoint-regeneration.yaml
       - gibson-availability.yaml
       - homelab-buckle-availability.yaml
       - homelab-ceph-availability.yaml

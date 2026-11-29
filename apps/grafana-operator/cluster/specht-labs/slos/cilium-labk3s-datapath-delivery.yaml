@@ -1,0 +1,77 @@
+# SLO ciliumdatapathlab: Cilium (labk3s) — Datapath delivery. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+# labk3s's twin of ciliumdatapath (cilium-datapath-delivery.yaml): the same SLI and exclusions, on the
+# homelab Mimir tenant, where labk3s's Alloy ships with cluster="labk3s". That file's header has the
+# reasoning in full: agent counters (cilium_forward_count_total, cilium_drop_count_total), not Hubble;
+# drops that are intended or not a delivery failure left out ("Policy denied", "Policy denied by
+# denylist", "Unsupported L3/L2 protocol", "Stale or unroutable IP", "Is a ClusterIP", "Service backend
+# not found"); a packet can count as forwarded twice but dropped once, so the SLI understates the drop
+# share by up to about 2x. labk3s differs: Cilium is the CNI only (no kube-proxy replacement, no L7 or
+# DNS proxy), and the VXLAN between the nodes runs over the tailnet (tailscale0, MTU 1280), so a
+# tailnet problem shows up here as tunnel and FIB drops. Same objective as specht-labs: one cluster's
+# datapath shouldn't get a looser target than the other's. Baseline not measured yet (metrics enabled
+# 2026-11-29, and labk3s's background drop reasons are unknown): revisit the exclusions and the
+# objective after 28 days.
+apiVersion: slo.ext.grafana.app/v1alpha1
+kind: SLO
+metadata:
+  name: ciliumdatapathlab
+spec:
+  name: Cilium (labk3s) — Datapath delivery
+  description: >-
+    Share of packets the Cilium datapath on the labk3s nodes forwarded rather than dropped for a reason
+    that is Cilium's fault: cilium_forward_count_total / (forwarded + cilium_drop_count_total), all
+    agents, both directions. The twin of ciliumdatapath (specht-labs), with the same exclusions: policy
+    denials, IPv6/non-IP frames ("Unsupported L3/L2 protocol"), packets to just-deleted pods ("Stale or
+    unroutable IP"), "Is a ClusterIP" and "Service backend not found". Every other reason counts as bad;
+    on labk3s, tunnel and FIB drops usually mean the tailnet between the nodes. A packet can count as
+    forwarded twice but dropped once, so the SLI understates drops by up to 2x. Baseline not measured
+    yet: revisit after 28 days. Full reasoning in the file headers (k8s-deployment slos/).
+  destinationDatasource:
+    uid: mimir-homelab
+  query:
+    type: freeform
+    freeform:
+      query: |-
+        sum(rate(cilium_forward_count_total{cluster="labk3s"}[$__rate_interval]))
+        / (
+          sum(rate(cilium_forward_count_total{cluster="labk3s"}[$__rate_interval]))
+          + (sum(rate(cilium_drop_count_total{cluster="labk3s", reason!~"Policy denied|Policy denied by denylist|Unsupported L3 protocol|Unsupported L2 protocol|Stale or unroutable IP|Is a ClusterIP|Service backend not found"}[$__rate_interval])) or vector(0))
+        )
+  objectives:
+  - value: 0.999
+    window: 28d
+  labels:
+  - key: service_name
+    value: cilium
+  - key: team_name
+    value: homelab
+  - key: site
+    value: homelab
+  - key: tier
+    value: platform
+  - key: sli
+    value: availability
+  alerting:
+    labels:
+    - key: service
+      value: cilium
+    - key: cluster
+      value: labk3s
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath
+      - key: summary
+        value: 'labk3s: Cilium is dropping packets fast for reasons other than policy: pod traffic is failing now.'
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath
+      - key: summary
+        value: 'labk3s: Cilium is dropping a share of packets for reasons other than policy over hours.'

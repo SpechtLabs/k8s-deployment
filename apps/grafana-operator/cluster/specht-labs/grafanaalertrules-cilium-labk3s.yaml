@@ -1,0 +1,1091 @@
+# labk3s CILIUM HEALTH TARGETS: the rules of grafanaalertrules-cilium.yaml
+# (specht-labs) for the homelab k3s cluster. Generated with it by
+# hack/gen-cilium-alert-rules.py: edit that and rerun it, not this file.
+# Two groups, Grafana-managed, on the homelab Mimir tenant
+# (mimir-homelab, where labk3s's Alloy ships with cluster="labk3s"), in
+# Kubernetes Platform like labk3s-platform:
+#   labk3s-cilium         agents, operator, node-to-node health, policy engine,
+#                         BPF maps, drops
+#   labk3s-cilium-policy  the default deny: AUDIT verdicts in audit mode,
+#                         rising policy drops per workload pair once enforced
+# uids are specht-labs's with -lab; titles say (labk3s), so the two clusters'
+# alerts don't group together (grouping is by folder and alert name), and the
+# rules carry cluster: labk3s. runbook_url points at the same section as the
+# specht-labs rule (the base uid): one runbook, with labk3s notes where the
+# checks differ.
+# labk3s runs Cilium as the CNI only (apps/cilium/cluster/labk3s/helm-values.yaml):
+# kube-proxy stays, no Envoy, no L7 or DNS proxy, Hubble in the agent without
+# relay or UI, one operator replica, VXLAN between the nodes' tailnet addresses
+# over tailscale0. So these specht-labs rules are left out: hubble-relay down
+# (no relay), DNS proxy failing and DNS answers failing (no DNS proxy:
+# hubble_dns_* and cilium_proxy_* never exist), and cilium-envoy is dropped from
+# the DaemonSet and restart rules. Five nodes (clusterpi-leader, a Pi 5;
+# clusterpi-worker1..4, Pi 4, worker3 and worker4 with 2 GB).
+# The Cilium metrics weren't in mimir-homelab yet when this was written
+# (2026-11-29); every rule on them has noDataState OK, and "metrics stopped"
+# only fires for series seen in the last day, so nothing fires before they
+# flow. Every query was checked against mimir-homelab that day, none firing.
+# The agent on node N: kubectl -n kube-system get pod -l k8s-app=cilium
+# --field-selector spec.nodeName=N -o name, with KUBECONFIG=~/.kube/configs/labk3s.
+# NotReady nodes and crash-looping pods in general are grafanaalertrules-labk3s.yaml's.
+# Critical (pages) only for a broken cluster network: 3 of the 5 agents down,
+# or 3+ agents failing to reach more peers than there are NotReady nodes.
+# Evaluated every 2m (health) and 5m (policy: [1h] and 1d windows), not every
+# minute: Mimir's queriers queue when every group evaluates at once. A `for`
+# that isn't a multiple of the interval ends at the next evaluation after it
+# (5m pends 6m, 15m 16m); "fires at once" means within one interval.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: labk3s-cilium
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  name: labk3s-cilium
+  interval: 2m
+  rules:
+  - uid: cil-metrics-stopped-lab
+    title: Cilium (labk3s) — metrics stopped
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-metrics-stopped
+      summary: 'labk3s: Cilium {{ $labels.metrics }} metrics from {{ $labels.node }} stopped arriving'
+      description: 'The Cilium {{ $labels.metrics }} metrics of node {{ $labels.node }} (agent :9962, Hubble :9965) were in mimir-homelab in the last day and haven''t been for 15m, and the node still exists. Every Cilium rule here treats NoData as OK, so they are blind for that node meanwhile. Check the agent pod on the node is Running, the ServiceMonitors (`kubectl -n kube-system get servicemonitor cilium-agent hubble`) and Alloy (monitoring ns). Only metrics seen in the last day count: silent before the metrics are first deployed, and fires for a day if they are turned off on purpose.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # Per node, and only nodes that still exist and aren't out of service: a
+          # replaced node's series stay in the 1d window. Silent until the metrics have
+          # arrived once.
+          (
+            label_replace(
+              count by (node) (last_over_time(cilium_version{cluster="labk3s"}[1d]))
+                unless on (node) count by (node) (cilium_version{cluster="labk3s"}),
+              "metrics", "agent", "", "")
+            or
+            label_replace(
+              count by (node) (last_over_time(hubble_flows_processed_total{cluster="labk3s"}[1d]))
+                unless on (node) count by (node) (hubble_flows_processed_total{cluster="labk3s"}),
+              "metrics", "hubble", "", "")
+          )
+          and on (node) kube_node_info{cluster="labk3s"}
+          unless on (node) max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-agents-not-ready-lab
+    title: Cilium (labk3s) — agent not ready on every node
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agents-not-ready
+      summary: 'labk3s: {{ printf "%.0f" $values.A.Value }} cilium agent pod(s) not ready on Ready nodes'
+      description: 'DaemonSet kube-system/cilium has had fewer ready pods than nodes for 10m, not counting NotReady nodes (labk3s — node NotReady''s alert) or ones tainted node.kubernetes.io/out-of-service (kube-state-metrics). A node without a ready agent starts no new pods (no CNI) and stops getting policy and identity updates. A rollout takes 2 at a time; a Pi 4 needs a minute or two per agent. `kubectl -n kube-system get pods -l k8s-app=cilium -o wide`, then that pod''s events and `kubectl -n kube-system logs <pod> --previous`: CrashLoopBackOff, OOMKilled at the 512Mi limit (apps/cilium/cluster/labk3s/helm-values.yaml; worker3 and worker4 have 2 GB), Pending (the image pull on a Pi). No cilium-envoy on labk3s.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # NotReady and out-of-service nodes subtracted: a dead node is lab-node-not-ready.
+          (
+            max(kube_daemonset_status_desired_number_scheduled{cluster="labk3s", namespace="kube-system", daemonset="cilium"})
+            - max(kube_daemonset_status_number_ready{cluster="labk3s", namespace="kube-system", daemonset="cilium"})
+          )
+          - scalar(count(max by (node) (kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})) or vector(0))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-agents-down-lab
+    title: Cilium (labk3s) — many agents down
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agents-down
+      summary: 'labk3s: {{ printf "%.0f" $values.A.Value }} of the cilium agents are not ready'
+      description: 'At least 3 of the 5 nodes (not counting out-of-service ones) have had no ready cilium agent for 5m: more than the rollout''s maxUnavailable of 2, so not an upgrade. Pods there can''t start, and policy and identity changes don''t reach them: the cluster network is breaking. Check `kubectl get nodes -o wide` first (a power or switch problem takes several Pis at once); then `kubectl -n kube-system get pods -l k8s-app=cilium -o wide` and the agents'' logs. `kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status` in a ready agent shows the cluster view. KUBECONFIG=~/.kube/configs/labk3s.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # Out-of-service nodes (taint node.kubernetes.io/out-of-service) don't count;
+          # NotReady ones do: three nodes down at once is what this pages for.
+          max(kube_daemonset_status_desired_number_scheduled{cluster="labk3s", namespace="kube-system", daemonset="cilium"})
+          - max(kube_daemonset_status_number_ready{cluster="labk3s", namespace="kube-system", daemonset="cilium"})
+          - scalar(count(max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})) or vector(0))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 2
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-agent-restarted-lab
+    title: Cilium (labk3s) — agent restarted
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agent-restarted
+      summary: 'labk3s: {{ $labels.pod }} ({{ $labels.container }}) restarted, last: {{ or $labels.reason "unknown" }}'
+      description: 'A cilium-agent container restarted in the last hour (no baseline on labk3s yet; a rollout replaces pods and doesn''t count). While the agent restarts, its node''s endpoints are restored and new pods there wait for the CNI. OOMKilled: the 512Mi limit in apps/cilium/cluster/labk3s/helm-values.yaml is too small for the policy state, or the node (worker3 and worker4 have 2 GB) ran out of memory. Otherwise `kubectl -n kube-system logs {{ $labels.pod }} -c {{ $labels.container }} --previous`. cilium-operator is left out: it exits whenever it loses its leader lease; labk3s — pod restarting repeatedly covers it.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # Agent only (no Envoy on labk3s): cilium-operator restarts when it loses its leader lease.
+          # max by: two kube-state-metrics instances (a rollout) must not double the count.
+          (
+            (
+              max by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="labk3s", namespace="kube-system", container=~"cilium-agent"}[1h]))
+              * on (uid, container) group_left (reason)
+              max by (uid, container, reason) (kube_pod_container_status_last_terminated_reason{cluster="labk3s", namespace="kube-system"} == 1)
+            )
+            or
+            (
+              max by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="labk3s", namespace="kube-system", container=~"cilium-agent"}[1h]))
+              unless on (uid, container)
+              kube_pod_container_status_last_terminated_reason{cluster="labk3s", namespace="kube-system"} == 1
+            )
+          )
+          and on (uid, container) kube_pod_container_info{cluster="labk3s", namespace="kube-system"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.5
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-operator-down-lab
+    title: Cilium (labk3s) — operator down
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-operator-down
+      summary: 'labk3s: No cilium-operator replica is available'
+      description: 'Deployment kube-system/cilium-operator has had no available replica for 5m (1 on labk3s: with ipam kubernetes it only garbage-collects). Traffic keeps flowing, but CiliumIdentity and CiliumEndpoint garbage collection, policy status and node bookkeeping stop, and stale identities pile up in the policy maps. `kubectl -n kube-system get pods -l io.cilium/app=operator -o wide`, `kubectl -n kube-system logs deploy/cilium-operator`.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          max(kube_deployment_status_replicas_available{cluster="labk3s", namespace="kube-system", deployment="cilium-operator"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-nodes-unreachable-lab
+    title: Cilium (labk3s) — peers unreachable
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-nodes-unreachable
+      summary: 'labk3s: Cilium on {{ $labels.node }} can''t reach {{ printf "%.0f" $values.A.Value }} {{ $labels.target }}'
+      description: 'The cilium-health probes from {{ $labels.node }} have failed to more peers than there are NotReady or out-of-service nodes for 10m (a node that is down is labk3s — node NotReady''s alert, not this). labk3s''s VXLAN runs between the nodes'' tailnet addresses over tailscale0. nodes: the peer''s tailnet address (tailscaled on either node, or the tailnet grant between tag:k3s-node, SpechtLabs/homelab). health endpoints: the peer''s health endpoint through the VXLAN tunnel (udp 8472 over the tailnet, MTU 1280). Pods on {{ $labels.node }} can''t reach some pods elsewhere. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-health status --probe` lists the peers and which probe fails; `tailscale status` on the node shows whether the peer is connected (direct or DERP).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # More unreachable peers than NotReady or out-of-service nodes: a dead node is lab-node-not-ready.
+          label_replace(
+            max by (node) (cilium_unreachable_nodes{cluster="labk3s"})
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})) or vector(0)),
+            "target", "nodes", "", "")
+          or
+          label_replace(
+            max by (node) (cilium_unreachable_health_endpoints{cluster="labk3s"})
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})) or vector(0)),
+            "target", "health endpoints", "", "")
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-network-partition-lab
+    title: Cilium (labk3s) — agents can't reach their peers
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-network-partition
+      summary: 'labk3s: {{ printf "%.0f" $values.A.Value }} cilium agents can''t reach their peers'
+      description: 'At least 3 of the 5 agents have failed their cilium-health probes to more peers than there are NotReady nodes for 5m: traffic between nodes is failing while Kubernetes still sees the nodes as fine. The Pis share one LAN, but their VXLAN runs over the tailnet: suspect tailscaled on the nodes and the tailnet policy (the tag:k3s-node grant, SpechtLabs/homelab) first. `cilium-health status --probe` in two of the affected agents shows which peers each misses (see Cilium (labk3s) — peers unreachable); `tailscale status` on a node.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          count(
+            max by (node) (cilium_unreachable_nodes{cluster="labk3s"})
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})) or vector(0))
+            or
+            max by (node) (cilium_unreachable_health_endpoints{cluster="labk3s"})
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="labk3s", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="labk3s", key="node.kubernetes.io/out-of-service"})) or vector(0))
+          )
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 2
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-controllers-failing-lab
+    title: Cilium (labk3s) — controllers failing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-controllers-failing
+      summary: 'labk3s: Cilium on {{ $labels.node }} has {{ printf "%.0f" $values.A.Value }} failing controller(s)'
+      description: 'Agent controllers (the reconcile loops: endpoint and identity sync, ipcache, CRD writes) have kept failing on {{ $labels.node }} for 15m, so that agent''s view of the cluster is going stale. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg status --all-controllers` names them and their last error; it usually points at the API server or a CRD the agent can''t write. On labk3s the agents reach the API through svc:labk3s (labk3s.sphinx-map.ts.net:6443), so a tailnet problem on the node shows up here too.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          max by (node) (cilium_controllers_failing{cluster="labk3s"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-endpoint-regen-failing-lab
+    title: Cilium (labk3s) — endpoint regeneration failing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-endpoint-regen-failing
+      summary: 'labk3s: Endpoint regeneration keeps failing on {{ $labels.node }}'
+      description: 'Endpoints on {{ $labels.node }} have failed to regenerate (compute their policy and load their BPF programs and maps) in every 15m window for 15m. A failed endpoint keeps its old policy: a new allow rule doesn''t take effect there, and new pods may get no traffic. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg endpoint list` (state not-ready or regenerating), then `cilium-dbg endpoint get <id>` for the error. A full policy map (BPF policy map almost full) is the usual cause once the default deny is in.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          sum by (node) (increase(cilium_endpoint_regenerations_total{cluster="labk3s", outcome="fail"}[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-endpoints-not-ready-lab
+    title: Cilium (labk3s) — endpoints stuck not ready
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-endpoints-not-ready
+      summary: 'labk3s: {{ printf "%.0f" $values.A.Value }} endpoint(s) on {{ $labels.node }} stuck in {{ $labels.endpoint_state }}'
+      description: 'Endpoints (pods) on {{ $labels.node }} have been in state {{ $labels.endpoint_state }} for 15m; regeneration normally takes seconds. waiting-for-identity: the agent can''t get a security identity (API server, CiliumIdentity CRD). waiting-to-regenerate, regenerating: regeneration is queued behind a slow or failing one (see endpoint regeneration failing). restoring: the agent restarted and can''t restore it. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg endpoint list`.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          sum by (node, endpoint_state) (cilium_endpoint_state{cluster="labk3s", endpoint_state!~"ready|disconnecting|disconnected"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-policy-import-failed-lab
+    title: Cilium (labk3s) — policy change rejected
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-import-failed
+      summary: 'labk3s: Cilium rejected a network policy {{ $labels.operation }} from {{ $labels.source }}'
+      description: 'Agents failed to apply a policy {{ $labels.operation }} from {{ $labels.source }} in the last 30m ({{ printf "%.0f" $values.A.Value }} failures summed over all agents). The change doesn''t take effect: under the default deny, a rejected allow policy means that traffic stays dropped. On labk3s, l7Proxy is off: a rule with an L7 section (rules.dns, rules.http) can''t be enforced there, so check first that the render still has the policy entity''s spec.l7Proxy: false (no DNS rule, no toFQDNs). Otherwise a rule the CRD schema accepts but Cilium can''t use (selector, port range). `kubectl -n kube-system logs ds/cilium -c cilium-agent --since 1h | grep -i policy` and `kubectl get ccnp,cnp -A`. For the Backstage-rendered ones (apps/cilium-network-policies), fix the catalog or the renderer, not the file.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          sum by (source, operation) (increase(cilium_policy_change_total{cluster="labk3s", outcome="fail"}[30m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-policy-map-pressure-lab
+    title: Cilium (labk3s) — BPF policy map almost full
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-map-pressure
+      summary: 'labk3s: Policy map {{ $labels.map_name }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full'
+      description: 'A per-endpoint BPF policy map on {{ $labels.node }} has been over 80% full for 15m (16384 entries by default, bpf.policyMapMax). It holds one entry per identity and port the endpoint''s policy allows, so broad toFQDNs/toCIDR rules and identity churn fill it. When it is full the endpoint can''t regenerate and newly allowed peers stay dropped. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg bpf policy get --all` shows what fills it (the number at the end of the map name is the endpoint id). Narrow the policy, or raise bpf.policyMapMax in apps/cilium/cluster/labk3s/helm-values.yaml. Reported only above 10% (policyMapPressureMetricsThreshold).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          max by (node, map_name) (cilium_bpf_map_pressure{cluster="labk3s", map_name=~".*policy.*"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.8
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-bpf-map-pressure-lab
+    title: Cilium (labk3s) — BPF map almost full
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-bpf-map-pressure
+      summary: 'labk3s: BPF map {{ $labels.map_name }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full'
+      description: 'BPF map {{ $labels.map_name }} on {{ $labels.node }} has been over 90% full for 15m. ct*: connection tracking; when full, new connections are dropped (drop reason CT: Map insertion failed): raise bpf.ctTcpMax/bpf.ctAnyMax or bpf.mapDynamicSizeRatio. lb*: service maps (bpf.lbMapMax). ipcache: one entry per IP the agent knows. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg map list` shows each map''s size and entries. Settings in apps/cilium/cluster/labk3s/helm-values.yaml; bpf.mapDynamicSizeRatio sizes maps by node memory, so the 2 GB Pis (worker3, worker4) get the smallest.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          max by (node, map_name) (cilium_bpf_map_pressure{cluster="labk3s", map_name!~".*policy.*"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.9
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-drops-non-policy-lab
+    title: Cilium (labk3s) — packets dropped (not policy)
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-drops-non-policy
+      summary: 'labk3s: Cilium on {{ $labels.node }} drops {{ printf "%.1f" $values.A.Value }} packets/s: {{ $labels.reason }}'
+      description: 'The datapath on {{ $labels.node }} has dropped over 0.5 packets/s for 15m for a reason other than policy. Left out, as on specht-labs: Stale or unroutable IP (pod churn), Unsupported L3 protocol (IPv6), and IGMP/Multicast handled and Punt to proxy, which aren''t drops; labk3s''s own background wasn''t measured yet. Policy drops are the labk3s-cilium-policy rules. CT: Map insertion failed: see BPF map almost full. FIB lookup failed, No tunnel/encapsulation endpoint: the VXLAN between the nodes'' tailnet addresses (see peers unreachable). Service backend not found: a Service without ready endpoints. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- hubble observe --verdict DROPPED --last 200` shows the flows and their namespaces (no hubble-relay on labk3s, so one agent at a time).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # Excluded: policy (the policy group), the background reasons seen on
+          # specht-labs on 2026-11-29 (Stale or unroutable IP, Unsupported L3 protocol:
+          # IPv6), and reasons that aren't drops (IGMP/Multicast handled, Punt to proxy).
+          # labk3s's own background wasn't measured yet.
+          sum by (node, reason) (rate(cilium_drop_count_total{cluster="labk3s", reason!~"Policy denied|Policy denied by denylist|Authentication required|Stale or unroutable IP|Unsupported L3 protocol|IGMP handled|IGMP subscribed|Multicast handled|Punt to proxy"}[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.5
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: labk3s-cilium-policy
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  name: labk3s-cilium-policy
+  interval: 5m
+  rules:
+  - uid: cil-policy-audit-lab
+    title: Network policy (labk3s) — default deny would drop traffic
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: network-policy
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-audit
+      summary: 'labk3s: Default deny would drop {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
+      description: 'Policy audit mode let through {{ printf "%.0f" $values.A.Value }} flow(s) in the last hour that the rendered network policy (apps/cilium-network-policies) doesn''t allow: {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }}, {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog (consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update the policy pull request; don''t edit policies.yaml (docs/network-policies.md). For the port: `hubble observe --verdict AUDIT --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress); labk3s has no hubble-relay or Hubble UI. For reserved:world, hubble_flows_to_world_total by port for that source workload: IPs only, as labk3s has no DNS proxy, and its render turns fqdn: destinations into world on their ports. Resolves an hour after the last such flow.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # Flows in the last hour per workload pair. A pair's counter starts at its first
+          # flow, which increase() can't see: series created within the hour count with
+          # their whole value, so a CronJob that runs once still shows up.
+          sum by (source_namespace, source, destination_namespace, destination, direction) (
+            (
+              increase(hubble_policy_verdicts_total{cluster="labk3s", action="audit"}[1h])
+              and hubble_policy_verdicts_total{cluster="labk3s", action="audit"} offset 1h
+            )
+            or
+            (
+              last_over_time(hubble_policy_verdicts_total{cluster="labk3s", action="audit"}[1h])
+              unless hubble_policy_verdicts_total{cluster="labk3s", action="audit"} offset 1h
+            )
+          )
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-policy-denied-rise-lab
+    title: Network policy (labk3s) — denied traffic rising
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: network-policy
+      cluster: labk3s
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-denied-rise
+      summary: 'labk3s: Policy drops {{ printf "%.2f" $values.A.Value }}/s from {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} to {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
+      description: 'The enforced network policy has dropped over 0.05 packets/s from {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} to {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }}) for 10m, and that is new: nothing was dropped for this pair in the day before, or it is over 5x the pair''s daily rate. Typically a new workload, port or external name the catalog doesn''t have yet, or a policy update that lost an allow. Fix it in the catalog (docs/network-policies.md). `hubble observe --type policy-verdict --verdict DROPPED --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress) shows the port (no hubble-relay on labk3s). Steady background drops (scanners, a client that never had access) don''t fire this. Warning, not critical: it breaks one relation, not the cluster.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: |-
+          # Above 0.05/s and either new for the pair (no drops in the day before) or 5x
+          # its daily rate.
+          (
+            sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="labk3s", action="dropped"}[10m]))
+              > 0.05
+          )
+          and
+          (
+            sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="labk3s", action="dropped"}[10m]))
+              > 5 * sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="labk3s", action="dropped"}[1d] offset 10m))
+            or
+            (
+              sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="labk3s", action="dropped"}[10m]))
+              unless sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="labk3s", action="dropped"}[1d] offset 10m))
+            )
+          )
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.05
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B

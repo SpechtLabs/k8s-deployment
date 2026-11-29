@@ -1,0 +1,67 @@
+# SLO ciliumepregenlab: Cilium (labk3s) — Endpoint regeneration. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+# labk3s's twin of ciliumepregen (cilium-endpoint-regeneration.yaml), on the homelab Mimir tenant
+# (cluster="labk3s"). No DNS SLO for labk3s: it runs no DNS proxy (l7Proxy off), so hubble_dns_*
+# never exists there.
+apiVersion: slo.ext.grafana.app/v1alpha1
+kind: SLO
+metadata:
+  name: ciliumepregenlab
+spec:
+  name: Cilium (labk3s) — Endpoint regeneration
+  description: >-
+    Share of endpoint regenerations on labk3s that succeeded, from cilium_endpoint_regenerations_total{outcome}
+    summed over all agents; the twin of ciliumepregen (specht-labs). A regeneration recomputes an endpoint's
+    policy and reloads its BPF programs; it runs for every new pod and for every policy or identity change
+    that touches the pod. When it fails, a new pod has no working datapath, or a policy change doesn't take
+    effect on that pod until a later regeneration succeeds. Ones cancelled by an agent shutdown count as
+    "fail", so an agent rollout costs a few. Volume is low (pod churn and policy changes on five Pis), so the
+    objective is looser than the traffic SLOs. Baseline not measured yet (metrics enabled 2026-11-29):
+    revisit after 28 days.
+  destinationDatasource:
+    uid: mimir-homelab
+  query:
+    type: ratio
+    ratio:
+      successMetric:
+        prometheusMetric: cilium_endpoint_regenerations_total{cluster="labk3s", outcome="success"}
+      totalMetric:
+        prometheusMetric: cilium_endpoint_regenerations_total{cluster="labk3s"}
+      groupByLabels: []
+  objectives:
+  - value: 0.99
+    window: 28d
+  labels:
+  - key: service_name
+    value: cilium
+  - key: team_name
+    value: homelab
+  - key: site
+    value: homelab
+  - key: tier
+    value: platform
+  - key: sli
+    value: correctness
+  alerting:
+    labels:
+    - key: service
+      value: cilium
+    - key: cluster
+      value: labk3s
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumepregen
+      - key: summary
+        value: 'labk3s: Cilium endpoint regenerations are failing fast: new pods or policy changes are not taking effect.'
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumepregen
+      - key: summary
+        value: 'labk3s: a share of Cilium endpoint regenerations has failed over hours.'

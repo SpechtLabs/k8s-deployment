@@ -7,6 +7,8 @@
 #   specht-labs-cilium-policy  the default-deny rollout (docs/network-policies.md):
 #                              AUDIT verdicts in audit mode, rising policy
 #                              drops per workload pair once it is enforced
+# Generated, with labk3s's twin grafanaalertrules-cilium-labk3s.yaml, by
+# hack/gen-cilium-alert-rules.py: edit that and rerun it, not this file.
 # Sources: kube-state-metrics (every query on it checked against
 # mimir-spechtlabs on 2026-11-29, none firing), and Cilium's own metrics: the
 # agent :9962 (cilium_*) and Hubble :9965 (hubble_*), scraped by Alloy through
@@ -17,6 +19,7 @@
 # they arrive, and "metrics stopped" only fires for series seen in the last day.
 # hubble_policy_verdicts_total and hubble_dns_* only appear once policies select
 # pods and the DNS proxy runs (the default deny), so those rules wait for that.
+# Every query selects cluster="specht-labs", and the rules carry a cluster label.
 # The agent on node N, for the commands in the descriptions (`ds/cilium` picks
 # an arbitrary agent, and `hubble observe` in it only sees its own node):
 #   kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName=N -o name
@@ -26,6 +29,10 @@
 # Grafana IRM) only for a broken cluster network: a third of the agents down,
 # or 3+ agents failing to reach more peers than there are NotReady nodes.
 # Routing: grafananotificationpolicy.yaml.
+# Evaluated every 2m (health) and 5m (policy: [1h] and 1d windows), not every
+# minute: Mimir's queriers queue when every group evaluates at once. A `for`
+# that isn't a multiple of the interval ends at the next evaluation after it
+# (5m pends 6m, 15m 16m); "fires at once" means within one interval.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaAlertRuleGroup
 metadata:
@@ -36,7 +43,7 @@ spec:
       dashboards: grafana-cloud
   folderRef: kubernetes-platform
   name: specht-labs-cilium
-  interval: 1m
+  interval: 2m
   rules:
   - uid: cil-metrics-stopped
     title: Cilium — metrics stopped
@@ -48,6 +55,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-metrics-stopped
       summary: 'Cilium {{ $labels.metrics }} metrics from {{ $labels.node }} stopped arriving'
@@ -64,8 +72,9 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          # Per node, and only nodes that still exist: a replaced node's series stay in
-          # the 1d window. Silent until the metrics have arrived once.
+          # Per node, and only nodes that still exist and aren't out of service: a
+          # replaced node's series stay in the 1d window. Silent until the metrics have
+          # arrived once.
           (
             label_replace(
               count by (node) (last_over_time(cilium_version{cluster="specht-labs"}[1d]))
@@ -78,6 +87,7 @@ spec:
               "metrics", "hubble", "", "")
           )
           and on (node) kube_node_info{cluster="specht-labs"}
+          unless on (node) max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -119,10 +129,11 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agents-not-ready
-      summary: '{{ printf "%.0f" $values.A.Value }} {{ $labels.daemonset }} pod(s) not ready'
-      description: 'DaemonSet kube-system/{{ $labels.daemonset }} has had fewer ready pods than nodes for 10m (kube-state-metrics). A node without a ready cilium agent starts no new pods (no CNI) and stops getting policy, service and identity updates; without cilium-envoy, L7 policy and visibility fail on that node. A rollout takes 2 at a time, for under a minute each. `kubectl -n kube-system get pods -l k8s-app={{ $labels.daemonset }} -o wide`, then that pod''s events and `kubectl -n kube-system logs <pod> --previous`: CrashLoopBackOff, OOMKilled at the memory limit (apps/cilium/base/helm-values.yaml), or a NotReady node (see Node NotReady).'
+      summary: '{{ printf "%.0f" $values.A.Value }} {{ $labels.daemonset }} pod(s) not ready on Ready nodes'
+      description: 'DaemonSet kube-system/{{ $labels.daemonset }} has had fewer ready pods than nodes for 10m, not counting NotReady or out-of-service nodes (kube-state-metrics; a NotReady node is Node NotReady''s alert). A node without a ready cilium agent starts no new pods (no CNI) and stops getting policy, service and identity updates; without cilium-envoy, L7 policy and visibility fail on that node. A rollout takes 2 at a time, for under a minute each. `kubectl -n kube-system get pods -l k8s-app={{ $labels.daemonset }} -o wide`, then that pod''s events and `kubectl -n kube-system logs <pod> --previous`: CrashLoopBackOff, OOMKilled at the memory limit (apps/cilium/base/helm-values.yaml), or Pending (node resources).'
     data:
     - refId: A
       relativeTimeRange:
@@ -135,8 +146,12 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          max by (daemonset) (kube_daemonset_status_desired_number_scheduled{cluster="specht-labs", namespace="kube-system", daemonset=~"cilium|cilium-envoy"})
-          - max by (daemonset) (kube_daemonset_status_number_ready{cluster="specht-labs", namespace="kube-system", daemonset=~"cilium|cilium-envoy"})
+          # NotReady and out-of-service nodes subtracted: a dead node is pf-node-not-ready.
+          (
+            max by (daemonset) (kube_daemonset_status_desired_number_scheduled{cluster="specht-labs", namespace="kube-system", daemonset=~"cilium|cilium-envoy"})
+            - max by (daemonset) (kube_daemonset_status_number_ready{cluster="specht-labs", namespace="kube-system", daemonset=~"cilium|cilium-envoy"})
+          )
+          - scalar(count(max by (node) (kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})) or vector(0))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -178,6 +193,7 @@ spec:
       severity: critical
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agents-down
       summary: '{{ printf "%.0f" $values.A.Value }} of the cilium agents are not ready'
@@ -194,8 +210,11 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
+          # Out-of-service nodes (taint node.kubernetes.io/out-of-service) don't count;
+          # NotReady ones do: three nodes down at once is what this pages for.
           max(kube_daemonset_status_desired_number_scheduled{cluster="specht-labs", namespace="kube-system", daemonset="cilium"})
           - max(kube_daemonset_status_number_ready{cluster="specht-labs", namespace="kube-system", daemonset="cilium"})
+          - scalar(count(max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})) or vector(0))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -237,6 +256,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agent-restarted
       summary: '{{ $labels.pod }} ({{ $labels.container }}) restarted, last: {{ or $labels.reason "unknown" }}'
@@ -254,15 +274,16 @@ spec:
         editorMode: code
         expr: |-
           # Agent and envoy only: cilium-operator restarts when it loses its leader lease.
+          # max by: two kube-state-metrics instances (a rollout) must not double the count.
           (
             (
-              sum by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="specht-labs", namespace="kube-system", container=~"cilium-agent|cilium-envoy"}[1h]))
+              max by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="specht-labs", namespace="kube-system", container=~"cilium-agent|cilium-envoy"}[1h]))
               * on (uid, container) group_left (reason)
               max by (uid, container, reason) (kube_pod_container_status_last_terminated_reason{cluster="specht-labs", namespace="kube-system"} == 1)
             )
             or
             (
-              sum by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="specht-labs", namespace="kube-system", container=~"cilium-agent|cilium-envoy"}[1h]))
+              max by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="specht-labs", namespace="kube-system", container=~"cilium-agent|cilium-envoy"}[1h]))
               unless on (uid, container)
               kube_pod_container_status_last_terminated_reason{cluster="specht-labs", namespace="kube-system"} == 1
             )
@@ -309,6 +330,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-operator-down
       summary: 'No cilium-operator replica is available'
@@ -367,6 +389,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-relay-down
       summary: 'hubble-relay is unavailable'
@@ -425,6 +448,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-nodes-unreachable
       summary: 'Cilium on {{ $labels.node }} can''t reach {{ printf "%.0f" $values.A.Value }} {{ $labels.target }}'
@@ -441,15 +465,15 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          # More unreachable peers than NotReady nodes: a dead node is pf-node-not-ready.
+          # More unreachable peers than NotReady or out-of-service nodes: a dead node is pf-node-not-ready.
           label_replace(
             max by (node) (cilium_unreachable_nodes{cluster="specht-labs"})
-              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1)),
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})) or vector(0)),
             "target", "nodes", "", "")
           or
           label_replace(
             max by (node) (cilium_unreachable_health_endpoints{cluster="specht-labs"})
-              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1)),
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})) or vector(0)),
             "target", "health endpoints", "", "")
         instant: true
         intervalMs: 1000
@@ -492,6 +516,7 @@ spec:
       severity: critical
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-network-partition
       summary: '{{ printf "%.0f" $values.A.Value }} cilium agents can''t reach their peers'
@@ -510,10 +535,10 @@ spec:
         expr: |-
           count(
             max by (node) (cilium_unreachable_nodes{cluster="specht-labs"})
-              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1))
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})) or vector(0))
             or
             max by (node) (cilium_unreachable_health_endpoints{cluster="specht-labs"})
-              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1))
+              > scalar(count(max by (node) (kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"}) == 0 or max by (node) (kube_node_spec_taint{cluster="specht-labs", key="node.kubernetes.io/out-of-service"})) or vector(0))
           )
         instant: true
         intervalMs: 1000
@@ -556,6 +581,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-controllers-failing
       summary: 'Cilium on {{ $labels.node }} has {{ printf "%.0f" $values.A.Value }} failing controller(s)'
@@ -614,6 +640,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-endpoint-regen-failing
       summary: 'Endpoint regeneration keeps failing on {{ $labels.node }}'
@@ -672,6 +699,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-endpoints-not-ready
       summary: '{{ printf "%.0f" $values.A.Value }} endpoint(s) on {{ $labels.node }} stuck in {{ $labels.endpoint_state }}'
@@ -730,6 +758,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-import-failed
       summary: 'Cilium rejected a network policy {{ $labels.operation }} from {{ $labels.source }}'
@@ -788,6 +817,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-map-pressure
       summary: 'Policy map {{ $labels.map_name }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full'
@@ -846,6 +876,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-bpf-map-pressure
       summary: 'BPF map {{ $labels.map_name }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full'
@@ -904,6 +935,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-drops-non-policy
       summary: 'Cilium on {{ $labels.node }} drops {{ printf "%.1f" $values.A.Value }} packets/s: {{ $labels.reason }}'
@@ -965,6 +997,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-dns-proxy-errors
       summary: 'DNS proxy on {{ $labels.node }}: {{ humanizePercentage $values.A.Value }} of queries time out or fail'
@@ -1031,6 +1064,7 @@ spec:
       severity: warning
       service: cilium
       category: health
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-dns-servfail
       summary: '{{ humanizePercentage $values.A.Value }} of DNS answers are SERVFAIL'
@@ -1096,7 +1130,7 @@ spec:
       dashboards: grafana-cloud
   folderRef: kubernetes-platform
   name: specht-labs-cilium-policy
-  interval: 1m
+  interval: 5m
   rules:
   - uid: cil-policy-audit
     title: Network policy — default deny would drop traffic
@@ -1108,6 +1142,7 @@ spec:
       severity: warning
       service: cilium
       category: network-policy
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-audit
       summary: 'Default deny would drop {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
@@ -1179,6 +1214,7 @@ spec:
       severity: warning
       service: cilium
       category: network-policy
+      cluster: specht-labs
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-denied-rise
       summary: 'Policy drops {{ printf "%.2f" $values.A.Value }}/s from {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} to {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'

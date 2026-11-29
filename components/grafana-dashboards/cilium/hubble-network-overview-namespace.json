@@ -49,7 +49,7 @@
       },
       "options": {
         "mode": "markdown",
-        "content": "Upstream Hubble dashboard, scoped to one cluster. On specht-labs the flow, tcp and icmp metrics carry no namespace labels, drop and dns carry `source` (and drop `destination`) as the namespace, and only `hubble_policy_verdicts_total` and `hubble_flows_to_world_total` carry `source_namespace`/`destination_namespace`. Leave the namespace variables on All: picking a namespace empties the panels whose metric lacks the label. DNS panels stay empty until the DNS proxy runs (the default deny's DNS rule). Policy verdicts: [Cilium / Network policy](/d/cilium-network-policy)."
+        "content": "Upstream Hubble dashboard, scoped to one cluster (specht-labs or labk3s: same Hubble metrics and contexts). The flow, tcp and icmp metrics carry no namespace labels, drop and dns carry `source` (and drop `destination`) as the namespace, and only `hubble_policy_verdicts_total` and `hubble_flows_to_world_total` carry `source_namespace`/`destination_namespace`. Leave the namespace variables on All: picking a namespace empties the panels whose metric lacks the label. DNS panels stay empty until the DNS proxy runs (the default deny's DNS rule), and always on labk3s, which has no DNS proxy. Policy verdicts: [Cilium / Network policy](/d/cilium-network-policy)."
       },
       "id": 1
     },
@@ -834,6 +834,7 @@
       {
         "name": "datasource",
         "label": "Data source",
+        "description": "Mimir (spechtlabs) for specht-labs, Mimir (homelab) for labk3s. The cluster list follows the data source.",
         "type": "datasource",
         "query": "prometheus",
         "current": {
@@ -842,20 +843,21 @@
         },
         "hide": 0,
         "refresh": 1,
-        "regex": "",
+        "regex": "/^Mimir \\((spechtlabs|homelab)\\)$/",
         "options": []
       },
       {
         "name": "cluster",
         "label": "Cluster",
+        "description": "Clusters with a cilium DaemonSet in the chosen data source: specht-labs in Mimir (spechtlabs), labk3s in Mimir (homelab).",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "definition": "label_values(cilium_version, cluster)",
+        "definition": "label_values(kube_daemonset_status_desired_number_scheduled{namespace=\"kube-system\", daemonset=\"cilium\"}, cluster)",
         "query": {
-          "query": "label_values(cilium_version, cluster)",
+          "query": "label_values(kube_daemonset_status_desired_number_scheduled{namespace=\"kube-system\", daemonset=\"cilium\"}, cluster)",
           "refId": "cluster"
         },
         "refresh": 2,

@@ -1,6 +1,6 @@
 # The policy entity (kind Cilium)
 
-`kind: Cilium` is a catalog kind of SpechtLabs' Backstage ([`model.ts`](https://github.com/SpechtLabs/backstage/blob/main/plugins/cilium-common/src/model.ts)), `apiVersion: specht-labs.de/v1alpha1`. There are two types: one `policy` per cluster, and any number of `rule`s that name it in `spec.target` ([Rule entities](rules.md)). Backstage accepts the kind from one location only, `apps/cilium-network-policies/cluster/specht-labs/policy/*.yaml` in this repo (`catalog.locations` in `apps/backstage/cluster/specht-labs/app-config.cluster.yaml`). Keep that directory out of the repo-root `catalog-info.yaml` Location.
+`kind: Cilium` is a catalog kind of SpechtLabs' Backstage ([`model.ts`](https://github.com/SpechtLabs/backstage/blob/main/plugins/cilium-common/src/model.ts)), `apiVersion: specht-labs.de/v1alpha1`. There are two types: one `policy` per cluster, and any number of `rule`s that name it in `spec.target` ([Rule entities](rules.md)). Backstage accepts the kind from one location only, `apps/cilium-network-policies/cluster/*/policy/*.yaml` in this repo (`catalog.locations` in `apps/backstage/cluster/specht-labs/app-config.cluster.yaml`). Keep that directory out of the repo-root `catalog-info.yaml` Location.
 
 The specht-labs policy is [`policy/policy.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/specht-labs/policy/policy.yaml), `cilium:specht-labs`:
 
@@ -35,6 +35,7 @@ spec:
 | `cluster` | yes | | the cluster's Resource (`spec.type: kubernetes-cluster`); endpoints are what `dependsOn` it | `resource:specht-labs` |
 | `catalogRules` | no | `true` | allow the flows the relations and annotations give. `false` leaves only rule entities, metrics and within | default |
 | `allowWithin` | no | `true` | an endpoint's own pods reach each other on every port | default |
+| `l7Proxy` | no | `true` | whether the cluster's Cilium has its L7 (and DNS) proxy. `false` renders `fqdn:` destinations as `entity:world` on the same ports and drops the DNS proxy rule | default (labk3s: `false`) |
 | `defaultDeny.exclude` | no | none | namespaces left out of the default deny. Their pods stay open; the policies that select them only allow | `[kube-system]` |
 | `dns.namespace`, `dns.selector` | no | `kube-system`, `k8s-app=kube-dns` | the cluster DNS every pod may query, through the DNS proxy | default |
 | `metrics.scraper` | no | | an entity with pods on the cluster that reaches every endpoint's `cilium-metrics-ports` | `component:grafana-k8s-monitoring` |
@@ -45,6 +46,8 @@ spec:
 | `publish.flow` | no | `pullRequest` | `pullRequest` keeps one pull request open; `push` commits to the branch | `pullRequest` |
 | `publish.branch` | no | the repo's default | the branch the file lands on | default (`main`) |
 | `publish.pullRequestBranch` | no | `backstage/cilium-<name>` | the branch Backstage owns and force-pushes | `backstage/cilium-network-policies` |
+
+The labk3s policy, `cilium:labk3s`, is [`cluster/labk3s/policy/policy.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/labk3s/policy/policy.yaml): `cluster: resource:labk3s`, the same `defaultDeny`, `tailnetEgress` and `publish.flow`, `l7Proxy: false`, `metrics.scraper: component:grafana-k8s-monitoring-labk3s`, and its own file and branch (`.../cluster/labk3s/policies.yaml`, `backstage/cilium-network-policies-labk3s`).
 
 The catalog validates the shapes when it reads the entity (a bad one doesn't load); whether the entities it names exist is checked when the policy is rendered, and shows under **Problems**.
 

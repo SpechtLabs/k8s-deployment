@@ -362,7 +362,8 @@
       "yaxis": {
         "align": false,
         "alignLevel": null
-      }
+      },
+      "description": "L7 flows (DNS, HTTP) need the L7 or DNS proxy: DNS on specht-labs once the default deny's DNS rule is in; always empty on labk3s."
     },
     {
       "aliasColors": {},
@@ -2631,7 +2632,7 @@
           }
         }
       ],
-      "title": "HTTP (needs L7 visibility: empty on specht-labs)",
+      "title": "HTTP (needs L7 visibility: empty on specht-labs and labk3s)",
       "type": "row"
     },
     {
@@ -2644,7 +2645,7 @@
       },
       "id": 30,
       "panels": [],
-      "title": "DNS",
+      "title": "DNS (needs the DNS proxy: specht-labs only, once the default deny's DNS rule is in)",
       "type": "row"
     },
     {
@@ -3514,7 +3515,7 @@
     {
       "type": "timeseries",
       "title": "Hubble scrape targets up",
-      "description": "Hubble metrics (one per agent) and hubble-relay scrape targets that are up.",
+      "description": "Hubble metrics (one per agent) and hubble-relay scrape targets that are up. labk3s has no hubble-relay, so only hubble-metrics there.",
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -3578,6 +3579,7 @@
       {
         "name": "datasource",
         "label": "Data source",
+        "description": "Mimir (spechtlabs) for specht-labs, Mimir (homelab) for labk3s. The cluster list follows the data source.",
         "type": "datasource",
         "query": "prometheus",
         "current": {
@@ -3586,20 +3588,21 @@
         },
         "hide": 0,
         "refresh": 1,
-        "regex": "",
+        "regex": "/^Mimir \\((spechtlabs|homelab)\\)$/",
         "options": []
       },
       {
         "name": "cluster",
         "label": "Cluster",
+        "description": "Clusters with a cilium DaemonSet in the chosen data source: specht-labs in Mimir (spechtlabs), labk3s in Mimir (homelab).",
         "type": "query",
         "datasource": {
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "definition": "label_values(cilium_version, cluster)",
+        "definition": "label_values(kube_daemonset_status_desired_number_scheduled{namespace=\"kube-system\", daemonset=\"cilium\"}, cluster)",
         "query": {
-          "query": "label_values(cilium_version, cluster)",
+          "query": "label_values(kube_daemonset_status_desired_number_scheduled{namespace=\"kube-system\", daemonset=\"cilium\"}, cluster)",
           "refId": "cluster"
         },
         "refresh": 2,
@@ -3648,5 +3651,5 @@
   "title": "Cilium / Hubble",
   "uid": "cilium-hubble",
   "version": 24,
-  "description": "Upstream Hubble metrics dashboard (chart 1.20.5), scoped to one cluster."
+  "description": "Upstream Hubble metrics dashboard (chart 1.20.5), scoped to one cluster (specht-labs or labk3s)."
 }

@@ -33,9 +33,9 @@ spec:
     type: ratio
     ratio:
       successMetric:
-        prometheusMetric: hubble_dns_responses_total{rcode=~"No Error|Non-Existent Domain"}
+        prometheusMetric: hubble_dns_responses_total{cluster="specht-labs", rcode=~"No Error|Non-Existent Domain"}
       totalMetric:
-        prometheusMetric: hubble_dns_queries_total{rcode!="Policy denied"}
+        prometheusMetric: hubble_dns_queries_total{cluster="specht-labs", rcode!="Policy denied"}
       groupByLabels: []
   objectives:
   - value: 0.995

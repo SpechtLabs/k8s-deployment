@@ -37,6 +37,7 @@ nav:
       - Why kube-system stays open: explanation/why-kube-system-stays-open.md
       - Audit mode: explanation/audit-mode.md
       - Why these Hubble metric contexts: explanation/hubble-metric-contexts.md
+      - "labk3s: a policy without an L7 proxy": explanation/labk3s-without-an-l7-proxy.md
 plugins:
   - techdocs-core
 # Explicit heading ids ({#...}): the alert sections keep the anchors the

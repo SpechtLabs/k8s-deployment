@@ -12,7 +12,7 @@ Anything that isn't a pod gets a *reserved* identity, and those are where most s
 | `remote-node` | 6 | every other node: its private (`10.0.0.x`) and public addresses and its `cilium_host` address (`10.244.<n>.x`) |
 | `kube-apiserver` | 7 | the API server's addresses, which here are the three control-plane nodes' **public** IPs (the `kubernetes` Service's endpoints). Identity 7 carries both `kube-apiserver` and `remote-node` |
 
-Checked on 2026-11-29 with `cilium-dbg ip list` in a worker's agent. Three consequences follow.
+Checked on 2026-11-29 with `cilium-dbg ip list` in a worker's agent. labk3s differs: its `kube-apiserver` is the `svc:labk3s` VIP, and its nodes are tailnet addresses ([labk3s: a policy without an L7 proxy](labk3s-without-an-l7-proxy.md#where-the-other-differences-come-from)). Three consequences follow.
 
 ## Webhooks are called from remote-node
 

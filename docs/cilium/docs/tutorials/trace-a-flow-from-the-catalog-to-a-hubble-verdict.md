@@ -27,7 +27,7 @@ The renderer that Backstage runs every hour also runs from your clones:
 
 ```sh
 cd ~/src/gh/SpechtLabs/backstage
-mise exec -- yarn cilium:render --flows \
+mise exec -- yarn cilium:render --policy specht-labs --flows \
   ../k8s-deployment ~/src/gh/cedi/homelab ../backstage_resources | grep backstage-db
 ```
 
