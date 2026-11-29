@@ -8,6 +8,11 @@
 # no L7 or DNS-aware policies, no Cilium Ingress or Gateway API.
 
 rollOutCiliumPods: true
+
+# The default deny (apps/cilium-network-policies/cluster/labk3s) reports what
+# it would drop (Hubble verdict AUDIT) and forwards it. docs/cilium: Roll out
+# the default deny, labk3s.
+policyAuditMode: true
 priorityClassName: system-node-critical
 
 # The chart tolerates every taint. labk3s's agent tolerates every NoSchedule
