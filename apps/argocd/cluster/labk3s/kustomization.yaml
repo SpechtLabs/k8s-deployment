@@ -26,44 +26,16 @@ patches:
       name: argocd-server
     path: webterminal-role.patch.yaml
 
-  - target:
+  # No Ingress on labk3s: the UI is behind the lab Gateway since 2026-11-29
+  # (tlsroute.yaml, https://argo.lab.specht-labs.de). The Tailscale Ingress
+  # it was, svc:lab-argocd (https://lab-argocd.<tailnet>), went with it.
+  - patch: |-
+      $patch: delete
+      apiVersion: networking.k8s.io/v1
       kind: Ingress
-      namespace: argocd
-      name: argocd-server
-    patch: |-
-      - op: replace
-        path: "/spec/ingressClassName"
-        value: tailscale
-
-      - op: remove
-        path: "/spec/rules/0/host"
-
-      - op: replace
-        path: "/spec/tls/0/hosts/0"
-        value: lab-argocd
-
-      # Served by the tailnet-ingress ProxyGroup (../../../tailscale/cluster/
-      # labk3s/tailnet-ingress.proxygroup.yaml) as the Tailscale Service
-      # svc:lab-argocd, https://lab-argocd.<tailnet>: the name in Argo CD's url
-      # and the Dex redirect URI. The proxies share one Let's Encrypt cert for
-      # it. Don't change the TLS host or the proxy-group: the operator deletes
-      # the Tailscale Service with them.
-      - op: add
-        path: "/metadata/annotations/tailscale.com~1proxy-group"
-        value: "tailnet-ingress"
-
-      # Tailnet only, no Funnel. On a ProxyGroup Ingress tailscale.com/tags
-      # tags the Tailscale Service, not the proxies: tag:k3s, the labk3s
-      # operator's default, in no grant (access goes by svc:lab-argocd).
-      - op: add
-        path: "/metadata/annotations/tailscale.com~1tags"
-        value: "tag:k3s"
-
-      # The Tailscale ingress terminates TLS itself; with this annotation
-      # cert-manager's ingress-shim kept requesting an LE cert for the bare
-      # name "lab-argocd", which can never be issued.
-      - op: remove
-        path: "/metadata/annotations/cert-manager.io~1cluster-issuer"
+      metadata:
+        name: argocd-server
+        namespace: argocd
 
   - target:
       kind: ConfigMap
@@ -97,11 +69,6 @@ patches:
         path: "/data/url"
         value: https://argo.lab.specht-labs.de
 
-      # The old name, the Tailscale Service svc:lab-argocd, until it goes.
-      - op: add
-        path: "/data/additionalUrls"
-        value: |
-          - https://lab-argocd.sphinx-map.ts.net
 
       # Backstage's ArgoCD plugin (on specht-labs): an API-key-only account
       # (no UI login). Read access comes from rbac policy.default

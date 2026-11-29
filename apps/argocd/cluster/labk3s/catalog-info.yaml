@@ -14,20 +14,19 @@ metadata:
     # forms, not backstage.io/kubernetes-*, for the reason above.
     specht-labs.de/cilium-namespaces: argocd
     specht-labs.de/cilium-selector: app.kubernetes.io/part-of=argocd
-    # argocd-server, behind svc:lab-argocd and svc:labk3s-argocd-api: the
-    # tailnet-ingress ProxyGroup's pods forward both to it.
+    # argocd-server: the lab Gateway's Envoy reaches it (dependsOn
+    # resource:lab-gateway below), and the tailnet-ingress ProxyGroup's pods
+    # forward svc:labk3s-argocd-api (Backstage) to it.
     specht-labs.de/cilium-ports: tcp:8080
     specht-labs.de/cilium-allow: component:tailscale-labk3s
     # The application controller's scrape annotation (controller-metrics.patch.yaml).
     specht-labs.de/cilium-metrics-ports: tcp:8082
   title: Argo CD (labk3s)
-  description: Syncs every app in argo-apps/labk3s to the labk3s cluster. Its UI is the Tailscale Service svc:lab-argocd (https://lab-argocd.sphinx-map.ts.net, tailnet only), its API svc:labk3s-argocd-api, both on the labk3s tailnet-ingress ProxyGroup.
+  description: Syncs every app in argo-apps/labk3s to the labk3s cluster. Its UI is https://argo.lab.specht-labs.de behind the lab Gateway (svc:lab-gateway, tailnet only); Backstage reads its API through svc:labk3s-argocd-api.
   tags: [gitops]
   links:
     - url: https://argo.lab.specht-labs.de
       title: Argo CD UI (labk3s)
-    - url: https://lab-argocd.sphinx-map.ts.net
-      title: Argo CD UI (labk3s, old name)
     - url: https://argo-cd.readthedocs.io
       title: Argo CD docs
       icon: docs
@@ -91,13 +90,13 @@ kind: API
 metadata:
   name: argocd-labk3s-web
   title: Argo CD UI (labk3s)
-  description: The labk3s Argo CD's web UI, https://lab-argocd.sphinx-map.ts.net; sign-in through tsidp.
+  description: The labk3s Argo CD's web UI, https://argo.lab.specht-labs.de behind the lab Gateway; sign-in through tsidp.
   annotations:
-    # Admins and SREs reach it through the Tailscale Service svc:lab-argocd
-    # (Ingress argocd-server on the tailnet-ingress ProxyGroup). Backstage
+    # Admins and SREs reach it through the lab Gateway's Tailscale Service
+    # svc:lab-gateway (TLS passed through to argocd-server). Backstage
     # renders the tailnet policy's grants from these (SpechtLabs/homelab
     # tailscale/policy/).
-    specht-labs.de/tailnet-dst: svc:lab-argocd
+    specht-labs.de/tailnet-dst: svc:lab-gateway
     specht-labs.de/tailnet-ports: tcp:443
     specht-labs.de/tailnet-allow: group:admins, group:sre
   tags: [gitops, web]
@@ -107,5 +106,6 @@ spec:
   owner: group:spechtlabs
   system: labk3s
   definition: |
-    https://lab-argocd.sphinx-map.ts.net (svc:lab-argocd, tcp:443), tailnet
-    only. Sign-in through tsidp: group:sre and group:admins.
+    https://argo.lab.specht-labs.de (the lab Gateway, svc:lab-gateway,
+    tcp:443, TLS passed through to argocd-server), tailnet only. Sign-in
+    through tsidp: group:sre and group:admins.
