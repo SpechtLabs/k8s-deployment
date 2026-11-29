@@ -19,6 +19,10 @@ spec:
           - name: pyroscope
             path: apps/pyroscope/cluster/specht-labs
             namespace: lgtm
+          # Kafka-compatible broker for Tempo 3's write path (own namespace).
+          - name: redpanda
+            path: apps/redpanda/cluster/specht-labs
+            namespace: redpanda
           # No in-cluster Grafana on v2: dashboards/datasources are pushed to
           # Grafana Cloud via grafana-operator (see argo-apps monitoring set).
   template:

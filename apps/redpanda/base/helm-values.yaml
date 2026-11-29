@@ -1,0 +1,76 @@
+# Redpanda: the Kafka-compatible broker Tempo 3 writes traces through
+# (distributor -> topic tempo-traces -> block-builder and live-store). Tempo 3
+# has no ingesters; the topic is its write-ahead log (2026-11-29).
+#
+# Three brokers, one per region (hel1, nbg1, fsn1), every partition on all
+# three (replication factor 3): a region can go away without losing the write
+# path. That is why it's three brokers and not one: Mimir dropped Kafka in
+# June because a single broker was a single-region point of failure.
+#
+# Sized for ~300 KB/s of spans (2026-11-29, peak ~340 KB/s): with replication
+# factor 3 each broker stores everything, ~1 GB an hour. Retention is 4h
+# (config.cluster.log_retention_ms): the consumers normally lag by seconds,
+# and 4h covers a block-builder outage of a few hours, ~5 GB of the 20Gi PVC.
+#
+# Redpanda Community Edition (BSL): free to run, not to resell as a service.
+
+fullnameOverride: redpanda
+
+# Plain Kafka inside the cluster: no TLS, no SASL, no external listeners. The
+# chart still starts the schema registry (8081) and HTTP proxy (8082) whatever
+# listeners.*.enabled says; nothing uses them, and the Cilium policy only lets
+# Tempo reach the Kafka port 9093 (catalog: component:redpanda).
+tls:
+  enabled: false
+auth:
+  sasl:
+    enabled: false
+external:
+  enabled: false
+console:
+  enabled: false
+
+statefulset:
+  replicas: 3
+  podTemplate:
+    spec:
+      # One broker per region; the chart's default spreads by zone, and the
+      # three zones here are the three regions' datacenters.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/region
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/component: redpanda-statefulset
+              app.kubernetes.io/instance: redpanda
+              app.kubernetes.io/name: redpanda
+
+# requests/limits form: a CPU request without a CPU limit (no throttling, like
+# every other workload here). The chart derives --smp 1, --memory (90% of the
+# memory request) and overprovisioned (rpk's config: CPU below one core) from these.
+# Redpanda wants 2Gi per core.
+resources:
+  requests:
+    cpu: 250m
+    memory: 2Gi
+  limits:
+    memory: 2Gi
+
+storage:
+  persistentVolume:
+    enabled: true
+    size: 20Gi
+    storageClass: hcloud-volumes
+
+# ServiceMonitor for the brokers' /public_metrics; alloy-metrics picks it up.
+monitoring:
+  enabled: true
+
+config:
+  cluster:
+    default_topic_replications: 3
+    # Tempo creates its topic (ingest.kafka.auto_create_topic_enabled).
+    auto_create_topics_enabled: true
+    log_retention_ms: 14400000        # 4h
+    retention_bytes: 6442450944       # and at most 6Gi per partition

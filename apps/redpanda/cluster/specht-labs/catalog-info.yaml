@@ -1,0 +1,48 @@
+# Backstage catalog: this app's entities. Not part of the kustomization;
+# Backstage reads it through the Location in the repo-root catalog-info.yaml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: redpanda
+  title: Redpanda
+  description: Kafka-compatible broker for Tempo 3's write path. Three brokers, one per region, replication factor 3.
+  annotations:
+    argocd/app-name: redpanda
+    backstage.io/kubernetes-namespace: redpanda
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=redpanda
+    # Kafka for clients; brokers talk to each other on rpc and admin within
+    # their own pods (allowed between a component's own pods).
+    specht-labs.de/cilium-ports: tcp:9093
+    specht-labs.de/cilium-metrics-ports: tcp:9644
+  tags: [observability, kafka]
+  links:
+    - url: https://docs.redpanda.com/current/
+      title: Redpanda docs
+      icon: docs
+    - url: https://github.com/redpanda-data/redpanda-operator/tree/main/charts/redpanda
+      title: Helm chart
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: observability
+  providesApis:
+    - api:redpanda-kafka
+  dependsOn:
+    - resource:specht-labs
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: redpanda-kafka
+  title: Redpanda Kafka API
+  description: Kafka protocol on redpanda.redpanda.svc:9093, plain inside the cluster. Topic tempo-traces carries Tempo's spans from the distributors to the block-builders and live-stores.
+  annotations:
+    specht-labs.de/cilium-ports: tcp:9093
+spec:
+  type: kafka
+  lifecycle: production
+  owner: group:spechtlabs
+  system: observability
+  definition: |
+    Kafka protocol (Redpanda v26.3). Brokers redpanda-{0,1,2}.redpanda.redpanda.svc.cluster.local:9093.
