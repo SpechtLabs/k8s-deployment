@@ -580,6 +580,7 @@ spec:
       summary: 'Alloy can''t scrape {{ $labels.job }} in namespace backstage'
       description: '{{ $labels.job }} was scraped in the last day and hasn''t been for 15m. job backstage is the backend''s OpenTelemetry endpoint (:9464), backstage/backstage-db CNPG''s exporter (:9187). Every Backstage rule on those metrics treats NoData as OK, so they''re blind meanwhile. Pod down (then bs-no-ready-pod / bs-db-down fire too), instrumentation.js not loaded, or a Cilium policy dropping Alloy (specht-labs.de/cilium-metrics-ports in the catalog). Fires for a day if a scrape is removed on purpose.'
       __dashboardUid__: backstage
+      __panelId__: '2'
     data:
     - refId: A
       relativeTimeRange:
