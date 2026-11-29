@@ -40,7 +40,7 @@ spec:
   # pool itself is internal to that system.
   consumesApis:
     - api:ceph-rbd
-    - api:labk3s-kubernetes-api
+    - api:labk3s-kubernetes-api-in-cluster
   # The monitors and OSDs are on the tailnet, but the pods reach them through
   # their node's routes (api:ceph-rbd's cilium-dst), not as tailnet nodes: no
   # dependsOn resource:tailnet, which the network policy reads as "reaches

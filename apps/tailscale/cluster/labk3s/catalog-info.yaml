@@ -39,7 +39,7 @@ spec:
     - api:tailscale-labk3s-nameserver
   consumesApis:
     - api:tailscale-api
-    - api:labk3s-kubernetes-api
+    - api:labk3s-kubernetes-api-in-cluster
   dependsOn:
     - resource:labk3s
     - resource:tailnet

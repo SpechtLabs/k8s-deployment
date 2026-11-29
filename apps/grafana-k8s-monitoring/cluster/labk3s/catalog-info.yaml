@@ -43,7 +43,7 @@ spec:
     - api:loki-push
     - api:tempo-otlp
     # Discovery, cluster events, kube-state-metrics, the Alloy operator.
-    - api:labk3s-kubernetes-api
+    - api:labk3s-kubernetes-api-in-cluster
   # On the tailnet through its egress proxy, not as a node of its own: no
   # dependsOn resource:tailnet, which the network policy reads as "reaches
   # peers anywhere, on any port".

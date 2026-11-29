@@ -32,7 +32,7 @@ spec:
   consumesApis:
     # The ts.net forward (coredns-custom.cm.yaml).
     - api:tailscale-labk3s-nameserver
-    - api:labk3s-kubernetes-api
+    - api:labk3s-kubernetes-api-in-cluster
   dependsOn:
     - resource:labk3s
     - component:tailscale-labk3s

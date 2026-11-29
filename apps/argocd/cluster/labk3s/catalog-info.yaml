@@ -47,7 +47,7 @@ spec:
     # (cilium:labk3s-argocd-tsidp-egress).
     - api:tsidp-oidc
     - api:helm-chart-repositories
-    - api:labk3s-kubernetes-api
+    - api:labk3s-kubernetes-api-in-cluster
   # On the tailnet through the tailnet-ingress ProxyGroup, not as a node of its
   # own: no dependsOn resource:tailnet, which the network policy reads as
   # "reaches peers anywhere, on any port".

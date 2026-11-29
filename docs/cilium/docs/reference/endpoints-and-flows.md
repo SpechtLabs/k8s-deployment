@@ -482,7 +482,7 @@ Argo CD (labk3s). Pods: `argocd/app.kubernetes.io/part-of=argocd`.
 | out, to | `fqdn:auth.docker.io`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
 | out, to | `fqdn:production.cloudflare.docker.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
 | out, to | `fqdn:*.githubusercontent.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` consumes `api:helm-chart-repositories` |
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:argocd-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:argocd-labk3s` consumes `api:labk3s-kubernetes-api-in-cluster` |
 | out, to | `fqdn:github.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` depends on `component:github` |
 | out, to | `fqdn:api.github.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` depends on `component:github` |
 | out, to | `fqdn:*.githubusercontent.com`, as `entity:world` | tcp:443 | `component:argocd-labk3s` depends on `component:github` |
@@ -498,7 +498,7 @@ Ceph CSI (RBD). Pods: `ceph-csi-rbd/app=ceph-csi-rbd`.
 | out, to | `cidr:100.105.212.35/32` | tcp:3300, tcp:6789, tcp:6800-7479, tcp:7481-7568 | `component:ceph-csi-rbd` consumes `api:ceph-rbd` |
 | out, to | `cidr:100.107.71.68/32` | tcp:3300, tcp:6789, tcp:6800-7479, tcp:7481-7568 | `component:ceph-csi-rbd` consumes `api:ceph-rbd` |
 | out, to | `cidr:100.118.224.54/32` | tcp:3300, tcp:6789, tcp:6800-7479, tcp:7481-7568 | `component:ceph-csi-rbd` consumes `api:ceph-rbd` |
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:ceph-csi-rbd` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:ceph-csi-rbd` consumes `api:labk3s-kubernetes-api-in-cluster` |
 
 ### component:cert-manager-labk3s {#labk3s-componentcert-manager-labk3s}
 
@@ -508,7 +508,7 @@ cert-manager (labk3s). Pods: `cert-manager/app.kubernetes.io/instance=cert-manag
 |---|---|---|---|
 | in, from | `entity:kube-apiserver` | tcp:10250 | `cilium-allow` on `component:cert-manager-labk3s` |
 | in, from | `entity:remote-node` | tcp:10250 | `cilium-allow` on `component:cert-manager-labk3s` |
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:cert-manager-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:cert-manager-labk3s` consumes `api:labk3s-kubernetes-api-in-cluster` |
 
 ### component:coredns-labk3s {#labk3s-componentcoredns-labk3s}
 
@@ -517,7 +517,7 @@ CoreDNS (labk3s). Pods: `kube-system/k8s-app=kube-dns`. In kube-system: left out
 | | Peer | Ports | Because |
 |---|---|---|---|
 | out, to | `component:tailscale-labk3s` | udp:1053, tcp:1053 | `component:coredns-labk3s` consumes `api:tailscale-labk3s-nameserver` |
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:coredns-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:coredns-labk3s` consumes `api:labk3s-kubernetes-api-in-cluster` |
 
 ### component:grafana-k8s-monitoring-labk3s {#labk3s-componentgrafana-k8s-monitoring-labk3s}
 
@@ -528,7 +528,7 @@ Grafana k8s-monitoring (labk3s). Pods: `monitoring/*`.
 | out, to | tailnet `svc:lgtm` (egress proxy) | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:mimir-remote-write` |
 | out, to | tailnet `svc:lgtm` (egress proxy) | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:loki-push` |
 | out, to | tailnet `svc:lgtm` (egress proxy) | tcp:80 | `component:grafana-k8s-monitoring-labk3s` consumes `api:tempo-otlp` |
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:grafana-k8s-monitoring-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:grafana-k8s-monitoring-labk3s` consumes `api:labk3s-kubernetes-api-in-cluster` |
 | out, to | `component:argocd-labk3s` | tcp:8082 | metrics scrape (`cilium-metrics-ports`) |
 | out, to | `component:ceph-csi-rbd` | tcp:8080, tcp:8090, tcp:8091, tcp:8093 | metrics scrape (`cilium-metrics-ports`) |
 | out, to | `entity:host` | tcp:10250, tcp:8681, tcp:9962, tcp:9963, tcp:9965 | rule `cilium:labk3s-scrape-nodes` |
@@ -545,7 +545,7 @@ Tailscale operator (labk3s). Pods: `tailscale/*`.
 | in, from | `component:argocd-labk3s` | tcp:443 | rule `cilium:labk3s-argocd-tsidp-egress` |
 | out, to | `component:argocd-labk3s` | tcp:8080 | `cilium-allow` on `component:argocd-labk3s` |
 | out, to | `fqdn:api.tailscale.com`, as `entity:world` | tcp:443 | `component:tailscale-labk3s` consumes `api:tailscale-api` |
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:tailscale-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:tailscale-labk3s` consumes `api:labk3s-kubernetes-api-in-cluster` |
 | out, to | `entity:world` | * | `component:tailscale-labk3s` depends on `resource:tailnet` |
 | out, to | `entity:host` | udp:5351, udp:1900 | rule `cilium:labk3s-tailscale-portmapper` |
 
@@ -555,7 +555,7 @@ TKA (labk3s). Pods: `tka-system/app.kubernetes.io/instance=tka`.
 
 | | Peer | Ports | Because |
 |---|---|---|---|
-| out, to | `entity:kube-apiserver` | tcp:6443 | `component:tka-labk3s` consumes `api:labk3s-kubernetes-api` |
+| out, to | `entity:kube-apiserver` | tcp:6443 | `component:tka-labk3s` consumes `api:labk3s-kubernetes-api-in-cluster` |
 | out, to | `entity:world` | * | `component:tka-labk3s` depends on `resource:tailnet` |
 
 ### Tailscale egress proxies {#labk3s-tailnet-egress}

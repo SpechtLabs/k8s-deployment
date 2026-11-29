@@ -35,6 +35,6 @@ spec:
   owner: group:spechtlabs
   system: labk3s
   consumesApis:
-    - api:labk3s-kubernetes-api
+    - api:labk3s-kubernetes-api-in-cluster
   dependsOn:
     - resource:labk3s
