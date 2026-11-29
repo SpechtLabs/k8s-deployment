@@ -321,3 +321,12 @@ runtimeConfig:
   overrides:
     spechtlabs:
       max_global_series_per_user: 600000
+    # homelab (labk3s and the fleet's hosts) had the 150k default until
+    # 2026-11-29, when labk3s grew from five to nine nodes (kubelet, cAdvisor,
+    # Cilium, Hubble, node-exporter per node), got etcd metrics, and that
+    # day's rollouts held 124k in memory with 74k active (82%, the alert).
+    # cilium-envoy, Envoy Gateway and external-dns come next. 250k is ~1GiB
+    # per ingester at ~3.9KB a series; with spechtlabs at 600k (~2.3GiB) both
+    # at their limits still fit the 4Gi ingesters.
+    homelab:
+      max_global_series_per_user: 250000
