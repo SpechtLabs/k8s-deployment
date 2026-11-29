@@ -29,11 +29,11 @@ spec:
     # CSI driver stay open: a mistake there takes the whole cluster down.
     # Their flows are still allowed on the other end.
     exclude: [kube-system]
-  # Cilium on labk3s runs without Envoy (enable-l7-proxy false, apps/cilium/
-  # cluster/labk3s/helm-values.yaml), so there is no DNS proxy and no toFQDNs:
-  # an fqdn: destination renders as entity:world on the same ports, and the
-  # default deny's DNS rule has no DNS proxy rule.
-  l7Proxy: false
+  # Cilium on labk3s has its L7 proxy since 2026-11-29 (cilium-envoy on
+  # every node, after the Pi 4/CM4 nodes got a 48-bit-VA kernel; apps/cilium/
+  # cluster/labk3s/helm-values.yaml): fqdn: destinations render as toFQDNs,
+  # and every pod's DNS goes through the DNS proxy, audit mode or not.
+  l7Proxy: true
   # Alloy scrapes every endpoint's specht-labs.de/cilium-metrics-ports (the
   # ports its scrape annotations name; labk3s has no prometheus-operator CRDs).
   metrics:
