@@ -8,7 +8,7 @@ namespace: backstage
 helmCharts:
   - name: backstage
     repo: https://backstage.github.io/charts
-    version: 2.11.0
+    version: 2.12.0
     releaseName: backstage
     namespace: backstage
     valuesFile: helm-values.yaml
