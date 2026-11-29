@@ -31,29 +31,6 @@
   "refresh": "5m",
   "rows": [
     {
-      "collapse": false,
-      "height": "25px",
-      "panels": [
-        {
-          "content": "<p>\n  This dashboard shows the top tenants based on multiple selection criterias.\n  Rows are collapsed by default to avoid querying all of them.\n  Use the templating variable \"limit\" above to select the amount of users to be shown.\n</p>\n",
-          "datasource": null,
-          "description": "",
-          "id": 1,
-          "mode": "markdown",
-          "span": 12,
-          "title": "",
-          "transparent": true,
-          "type": "text"
-        }
-      ],
-      "repeat": null,
-      "repeatIteration": null,
-      "repeatRowId": null,
-      "showTitle": false,
-      "title": "Top tenants dashboard description",
-      "titleSize": "h6"
-    },
-    {
       "collapse": true,
       "height": "250px",
       "panels": [
@@ -1735,6 +1712,5 @@
   "timezone": "utc",
   "title": "Mimir / Top tenants",
   "uid": "bc6e12d4fe540e4a1785b9d3ca0ffdd9",
-  "version": 0,
-  "panels": []
+  "version": 0
 }

@@ -251,14 +251,16 @@ def adapt(d, system, stem, rules, prefix, extra=None):
     legacy = [x for r in (d.get("rows") or []) for x in r.get("panels", [])]
     for p in all_panels(d.get("panels", []) + legacy):
         walk_targets(p, no_ruler)
-    d["panels"] = prune(d.get("panels", []), extra)
-    # Older mixins (Loki's) use the legacy rows[].panels[] layout.
+    if "panels" in d:
+        d["panels"] = prune(d["panels"], extra)
+    # Older mixins (Mimir's, Loki's) use the legacy rows[].panels[] layout. A
+    # row left with only its explanatory text panel goes too.
     if d.get("rows"):
         for r in d["rows"]:
             r["panels"] = prune(r.get("panels", []), extra) if not DROP_TITLE.search(r.get("title", "")) else []
-        d["rows"] = [r for r in d["rows"] if r["panels"]]
+        d["rows"] = [r for r in d["rows"] if any(p.get("type") != "text" for p in r["panels"])]
     legacy = [x for r in (d.get("rows") or []) for x in r["panels"]]
-    for p in all_panels(d["panels"] + legacy):
+    for p in all_panels(d.get("panels", []) + legacy):
         walk_targets(p, lambda e: rewrite(e, system, rules, prefix))
     for v in d.get("templating", {}).get("list", []):
         if v.get("type") == "datasource" and v.get("query") in DATASOURCES:
@@ -355,13 +357,16 @@ def pyroscope_dashboard():
     red = {"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": 1}]}
     L.row("Overview")
     L.add(stat("Up", f"sum(up{{{SEL}}})", desc="Scraped Pyroscope pods answering. Monolithic: one binary, one pod.", thresholds=red), w=4, h=4)
-    L.add(stat("Version", f"count by (version) (pyroscope_build_info{{{SEL}}})", desc="Running version (the value is the pod count)."), w=4, h=4)
+    version = stat("Version", f"count by (version) (pyroscope_build_info{{{SEL}}})", desc="Running version.")
+    version["targets"][0]["legendFormat"] = "{{version}}"
+    version["options"]["textMode"] = "name"
+    L.add(version, w=4, h=4)
     L.add(stat("Requests/s", f'sum(rate(pyroscope_request_duration_seconds_count{{{SEL}, {NOT_PROBES}}}[$__rate_interval]))', "reqps", "Every API call except probes and scrapes: pushes from the profilers, queries from Grafana."), w=4, h=4)
     L.add(stat("Errors/s", f'sum(rate(pyroscope_request_duration_seconds_count{{{SEL}, {NOT_PROBES}, status_code=~"5..|error"}}[$__rate_interval])) or vector(0)', "reqps",
                thresholds={"mode": "absolute", "steps": [{"color": "green", "value": None}, {"color": "red", "value": 0.001}]}), w=4, h=4)
-    L.add(stat("Raft leader", f"max(pyroscope_metastore_raft_state{{{SEL}}})", desc="Metastore raft state: 2 is leader. The single node must lead, or no block metadata is written.",
-               mappings=[{"type": "value", "options": {"0": {"text": "follower"}, "1": {"text": "candidate"}, "2": {"text": "leader"}, "3": {"text": "shutdown"}}}],
-               thresholds={"mode": "absolute", "steps": [{"color": "red", "value": None}, {"color": "green", "value": 2}, {"color": "red", "value": 3}]}), w=4, h=4)
+    L.add(stat("Metastore", f'max(pyroscope_metastore_raft_state{{{SEL}, state="Leader"}}) or vector(0)',
+               desc="The metastore's raft state (one series per state, 1 for the current one). The single node must lead, or no block metadata is written.",
+               mappings=[{"type": "value", "options": {"0": {"text": "not leader"}, "1": {"text": "leader"}}}], thresholds=red), w=4, h=4)
     L.add(stat("Restarts (24h)", f"sum(increase(kube_pod_container_status_restarts_total{{{POD}}}[24h]))",
                thresholds={"mode": "absolute", "steps": [{"color": "green", "value": None}, {"color": "orange", "value": 1}]}), w=4, h=4)
 
@@ -453,6 +458,22 @@ def main():
                 print(f"  {system}/{stem}: recording rules left: {left}")
             write(f"{OUT}/{system}/{stem}.json", d)
             written.append((system, stem))
+    # Text panels link to the other dashboards of a mixin; drop the links to
+    # dashboards not generated here (Ruler, Alertmanager, Scaling, ...).
+    uids = {json.load(open(f"{OUT}/{sy}/{st}.json"))["uid"] for sy, st in written}
+    link = re.compile(r'^\s*- <a [^>]*href="\./d/([^/"]+)/[^>]*>[^<]*</a>\s*$')
+    for system, stem in written:
+        path = f"{OUT}/{system}/{stem}.json"
+        d = json.load(open(path))
+        legacy = [x for r in (d.get("rows") or []) for x in r.get("panels", [])]
+        for p in all_panels(d.get("panels", []) + legacy):
+            for holder in (p, p.get("options") or {}):
+                if isinstance(holder.get("content"), str):
+                    holder["content"] = "\n".join(
+                        ln for ln in holder["content"].split("\n")
+                        if not (link.match(ln) and link.match(ln).group(1) not in uids))
+        write(path, d)
+
     os.makedirs(f"{OUT}/pyroscope", exist_ok=True)
     write(f"{OUT}/pyroscope/pyroscope-overview.json", pyroscope_dashboard())
     written.append(("pyroscope", "pyroscope-overview"))

@@ -32,29 +32,6 @@
   "rows": [
     {
       "collapse": false,
-      "height": "25px",
-      "panels": [
-        {
-          "content": "<p>\n  This dashboard shows various metrics detailed by tenant (user) selected above.\n</p>\n",
-          "datasource": null,
-          "description": "",
-          "id": 1,
-          "mode": "markdown",
-          "span": 12,
-          "title": "",
-          "transparent": true,
-          "type": "text"
-        }
-      ],
-      "repeat": null,
-      "repeatIteration": null,
-      "repeatRowId": null,
-      "showTitle": false,
-      "title": "Tenants dashboard description",
-      "titleSize": "h6"
-    },
-    {
-      "collapse": false,
       "height": "250px",
       "panels": [
         {
@@ -2055,6 +2032,5 @@
   "timezone": "utc",
   "title": "Mimir / Tenants",
   "uid": "35fa247ce651ba189debf33d7ae41611",
-  "version": 0,
-  "panels": []
+  "version": 0
 }

@@ -143,7 +143,7 @@
     {
       "type": "stat",
       "title": "Version",
-      "description": "Running version (the value is the pod count).",
+      "description": "Running version.",
       "targets": [
         {
           "refId": "A",
@@ -152,7 +152,7 @@
             "uid": "${datasource}"
           },
           "expr": "count by (version) (pyroscope_build_info{cluster=~\"$cluster\", namespace=~\"$namespace\", job=~\"$namespace/pyroscope\"})",
-          "legendFormat": "",
+          "legendFormat": "{{version}}",
           "instant": true
         }
       ],
@@ -179,7 +179,8 @@
           "calcs": [
             "lastNotNull"
           ]
-        }
+        },
+        "textMode": "name"
       },
       "id": 3,
       "datasource": {
@@ -305,8 +306,8 @@
     },
     {
       "type": "stat",
-      "title": "Raft leader",
-      "description": "Metastore raft state: 2 is leader. The single node must lead, or no block metadata is written.",
+      "title": "Metastore",
+      "description": "The metastore's raft state (one series per state, 1 for the current one). The single node must lead, or no block metadata is written.",
       "targets": [
         {
           "refId": "A",
@@ -314,7 +315,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "max(pyroscope_metastore_raft_state{cluster=~\"$cluster\", namespace=~\"$namespace\", job=~\"$namespace/pyroscope\"})",
+          "expr": "max(pyroscope_metastore_raft_state{cluster=~\"$cluster\", namespace=~\"$namespace\", job=~\"$namespace/pyroscope\", state=\"Leader\"}) or vector(0)",
           "legendFormat": "",
           "instant": true
         }
@@ -327,16 +328,10 @@
               "type": "value",
               "options": {
                 "0": {
-                  "text": "follower"
+                  "text": "not leader"
                 },
                 "1": {
-                  "text": "candidate"
-                },
-                "2": {
                   "text": "leader"
-                },
-                "3": {
-                  "text": "shutdown"
                 }
               }
             }
@@ -350,11 +345,7 @@
               },
               {
                 "color": "green",
-                "value": 2
-              },
-              {
-                "color": "red",
-                "value": 3
+                "value": 1
               }
             ]
           }

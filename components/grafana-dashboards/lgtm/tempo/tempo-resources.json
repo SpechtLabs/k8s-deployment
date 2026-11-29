@@ -1849,6 +1849,5 @@
   "timezone": "utc",
   "title": "Tempo / Resources",
   "uid": "tempo-resources",
-  "version": 0,
-  "panels": []
+  "version": 0
 }

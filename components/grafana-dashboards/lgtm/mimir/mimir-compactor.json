@@ -2572,6 +2572,5 @@
   "timezone": "utc",
   "title": "Mimir / Compactor",
   "uid": "1b3443aea86db629e6efdb7d05c53823",
-  "version": 0,
-  "panels": []
+  "version": 0
 }
