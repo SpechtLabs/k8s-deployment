@@ -1,7 +1,11 @@
-# labk3s PLATFORM HEALTH TARGETS: the homelab k3s cluster (clusterpi-leader,
-# clusterpi-worker1..4; SpechtLabs/homelab docs/labk3s) gets the same kind of
+# labk3s PLATFORM HEALTH TARGETS: the homelab k3s cluster (servers
+# clusterpi-leader, blade-pi1, blade-pi2; workers clusterpi-worker1..4,
+# blade-pi3, blade-pi4; SpechtLabs/homelab docs/labk3s) gets the same kind of
 # stateful checks specht-labs has in grafanaalertrules-platform.yaml: nodes,
-# pods, volumes, Argo CD apps, and its telemetry arriving at all. labk3s ships
+# pods, volumes, Argo CD apps, and its telemetry arriving at all. Since
+# 2026-11-29 also its embedded etcd (the lab-etcd-* rules): each server's
+# Alloy scrapes 127.0.0.1:2381 as job="etcd", instance="<host>:2381" (the
+# homelab repo's o11y_role_scrapes), not the in-cluster collector. labk3s ships
 # to the homelab Mimir tenant with cluster="labk3s"
 # (apps/grafana-k8s-monitoring/cluster/labk3s), so every rule reads
 # mimir-homelab. The API's availability is the SLO hlk3sapiavail (slos/) and
@@ -458,6 +462,354 @@ spec:
             type: gt
             params:
             - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lab-etcd-no-leader
+    title: labk3s — etcd has no leader
+    condition: B
+    for: 1m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: labk3s
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#etcd-has-no-leader
+      summary: 'etcd on {{ $labels.instance }} has no leader'
+      description: 'The etcd member on {{ $labels.instance }} sees no raft leader: fewer than two of the three k3s servers reach each other on tcp 2380, and the API refuses every write. Check which servers are up (k3s on clusterpi-leader, blade-pi1, blade-pi2) and that they reach each other over the tailnet.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        # Per member. Fires for a member that has lost its leader; with two of three
+        # members gone, the one left says so.
+        expr: 'max by (instance) (etcd_server_has_leader{job="etcd"})'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lab-etcd-members
+    title: labk3s — etcd member missing
+    condition: B
+    for: 10m
+    noDataState: Alerting
+    execErrState: Error
+    labels:
+      severity: warning
+      service: labk3s
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#etcd-member-missing
+      summary: 'Only {{ $values.A }} of 3 etcd members report in'
+      description: 'Fewer than three k3s servers report etcd metrics with a leader. etcd keeps quorum with two, but one more failure stops the API. A drained server reboot takes a few minutes; 10m means it did not come back. Find the missing server in Grafana (etcd_server_has_leader by instance) and read `journalctl -u k3s` there (runbook).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        # Three servers since 2026-11-29 (SpechtLabs/homelab, k3s-server group).
+        # Counts members that report and see a leader; NoData (no member
+        # reports at all) alerts too.
+        expr: 'count(max by (instance) (max_over_time(etcd_server_has_leader{job="etcd"}[2m])) == 1)'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 3
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lab-etcd-leader-changes
+    title: labk3s — etcd leader keeps changing
+    condition: B
+    for: 0m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: labk3s
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#etcd-leader-keeps-changing
+      summary: 'etcd changed leader {{ $values.A }} times in the last hour'
+      description: 'More than three leader elections in an hour: a member that misses heartbeats (500 ms, election timeout 5 s) because its disk or the tailnet path is slow. Each election stalls writes for seconds. Look at the WAL fsync latency and at tailscale ping between the servers.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        # Every member counts the same elections: max, not sum.
+        expr: 'max(increase(etcd_server_leader_changes_seen_total{job="etcd"}[1h]))'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 3
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lab-etcd-fsync-slow
+    title: labk3s — etcd disk slow
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: labk3s
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#etcd-disk-slow
+      summary: 'etcd WAL fsync p99 on {{ $labels.instance }} is {{ humanizeDuration $values.A.Value }}'
+      description: 'The member on {{ $labels.instance }} needs over 100 ms for the 99th percentile WAL fsync (NVMe does it in about 2 ms). Slow fsyncs cost heartbeats and then leaders. Check the NVMe (smartctl, dmesg) and what else writes to it.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: 'histogram_quantile(0.99, sum by (instance, le) (rate(etcd_disk_wal_fsync_duration_seconds_bucket{job="etcd"}[5m])))'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lab-etcd-db-quota
+    title: labk3s — etcd database near its quota
+    condition: B
+    for: 30m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: labk3s
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#etcd-database-near-its-quota
+      summary: 'etcd on {{ $labels.instance }} uses {{ humanizePercentage $values.A.Value }} of its 2 GiB quota'
+      description: 'Past the quota etcd raises NOSPACE and refuses every write. k3s compacts every 5 minutes, but only a defragmentation returns the space: `k3s etcd-snapshot` first, then defragment one member at a time (runbook).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: 'max by (instance) (etcd_mvcc_db_total_size_in_bytes{job="etcd"} / etcd_server_quota_backend_bytes{job="etcd"})'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.8
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: lab-etcd-proposals-failing
+    title: labk3s — etcd proposals failing
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: labk3s
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/how-to/respond-to-a-labk3s-alert/#etcd-proposals-failing
+      summary: 'etcd proposals are failing ({{ $values.A }} in 15m)'
+      description: 'Writes to etcd fail: usually around a leader election or with quorum gone. Read with the no-leader and member-missing alerts.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: 'max(increase(etcd_server_proposals_failed_total{job="etcd"}[15m]))'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 5
           operator:
             type: and
           query:
