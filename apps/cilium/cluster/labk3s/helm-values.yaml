@@ -10,6 +10,23 @@
 rollOutCiliumPods: true
 priorityClassName: system-node-critical
 
+# The chart tolerates every taint. labk3s's agent tolerates every NoSchedule
+# and PreferNoSchedule taint but only the usual NoExecute ones, so it leaves
+# out a node tainted node.kubernetes.io/out-of-service (shut down on purpose,
+# like clusterpi-worker3 with its dead PoE HAT). Otherwise its pod sits Pending
+# there and the DaemonSet never counts as available.
+tolerations:
+  - operator: Exists
+    effect: NoSchedule
+  - operator: Exists
+    effect: PreferNoSchedule
+  - key: node.kubernetes.io/not-ready
+    operator: Exists
+    effect: NoExecute
+  - key: node.kubernetes.io/unreachable
+    operator: Exists
+    effect: NoExecute
+
 kubeProxyReplacement: "false"
 
 # The API through the Tailscale Service svc:labk3s, never the kubernetes
