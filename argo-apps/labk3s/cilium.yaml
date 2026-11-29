@@ -12,8 +12,11 @@ spec:
     path: apps/cilium/cluster/labk3s
     repoURL: https://github.com/SpechtLabs/k8s-deployment.git
     targetRevision: main
-  # Manual sync until the cutover from flannel is done: Cilium's VXLAN can't
-  # share udp 8472 with flannel.1, so it must not start on its own.
+  # On a fresh cluster homelab's argocd-seed applies this overlay first: Argo
+  # CD's own pods need the CNI to start.
   syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
     syncOptions:
       - ServerSideApply=true

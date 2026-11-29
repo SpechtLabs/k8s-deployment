@@ -11,6 +11,17 @@ rollOutCiliumPods: true
 priorityClassName: system-node-critical
 
 kubeProxyReplacement: "false"
+
+# The API through the Tailscale Service svc:labk3s, never the kubernetes
+# ClusterIP. A host-network process connecting to 10.43.0.1 picks its source
+# address by the route to 10.43.0.1 (eth0, the LAN address); kube-proxy's DNAT
+# then sends the SYN out tailscale0, and when the masquerade misses (seen on
+# 2026-11-29: the agents' config init timed out on two nodes) the tailnet
+# drops a packet from 192.168.0.x. A direct connection to svc:labk3s routes
+# over tailscale0 with the node's tailnet address. The name is a tls-san of
+# the k3s API (SpechtLabs/homelab modules/k3s-server).
+k8sServiceHost: labk3s.sphinx-map.ts.net
+k8sServicePort: "6443"
 l7Proxy: false
 envoy:
   enabled: false
@@ -28,11 +39,11 @@ routingMode: tunnel
 tunnelProtocol: vxlan
 MTU: 1280
 
-# k3s's containerd reads CNI configs and plugins from its own paths, not
-# /etc/cni/net.d and /opt/cni/bin.
+# The chart's default CNI paths, /etc/cni/net.d and /opt/cni/bin. k3s points
+# its containerd at its own paths (/var/lib/rancher/k3s/...) only while it
+# runs flannel; with flannel-backend: none it writes no CNI section and
+# containerd uses the defaults.
 cni:
-  binPath: /var/lib/rancher/k3s/data/cni
-  confPath: /var/lib/rancher/k3s/agent/etc/cni/net.d
   resources:
     requests:
       cpu: 50m
