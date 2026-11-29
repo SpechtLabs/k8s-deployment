@@ -5,6 +5,9 @@ namespace: argocd
 resources:
   - ../../base/
   - argocd-api-tailnet.yaml
+  # Behind the lab Gateway: https://argo.lab.specht-labs.de.
+  - certificate.yaml
+  - tlsroute.yaml
 
 generators:
   - ./secret-generator.yaml
@@ -91,6 +94,14 @@ patches:
       - op: replace
         path: "/data/url"
         value: https://lab-argocd.sphinx-map.ts.net
+
+      # The lab Gateway's name for it (tlsroute.yaml). Argo CD lets Dex
+      # redirect back to it; Dex's own callback (above) stays on url until
+      # tsidp's client knows argo.lab.specht-labs.de, then the two swap.
+      - op: add
+        path: "/data/additionalUrls"
+        value: |
+          - https://argo.lab.specht-labs.de
 
       # Backstage's ArgoCD plugin (on specht-labs): an API-key-only account
       # (no UI login). Read access comes from rbac policy.default

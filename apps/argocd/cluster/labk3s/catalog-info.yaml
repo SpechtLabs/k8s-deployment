@@ -24,8 +24,10 @@ metadata:
   description: Syncs every app in argo-apps/labk3s to the labk3s cluster. Its UI is the Tailscale Service svc:lab-argocd (https://lab-argocd.sphinx-map.ts.net, tailnet only), its API svc:labk3s-argocd-api, both on the labk3s tailnet-ingress ProxyGroup.
   tags: [gitops]
   links:
-    - url: https://lab-argocd.sphinx-map.ts.net
+    - url: https://argo.lab.specht-labs.de
       title: Argo CD UI (labk3s)
+    - url: https://lab-argocd.sphinx-map.ts.net
+      title: Argo CD UI (labk3s, old name)
     - url: https://argo-cd.readthedocs.io
       title: Argo CD docs
       icon: docs
@@ -54,6 +56,9 @@ spec:
   dependsOn:
     - resource:labk3s
     - component:github
+    # Exposed through the lab Gateway (argo.lab.specht-labs.de, TLS
+    # passthrough to argocd-server:8080): the policy lets its Envoy in.
+    - resource:lab-gateway
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API

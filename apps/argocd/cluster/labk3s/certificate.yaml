@@ -1,0 +1,17 @@
+# Let's Encrypt certificate for argocd-server, which terminates TLS itself
+# behind the lab Gateway's passthrough listener (tlsroute.yaml); it loads the
+# well-known argocd-server-tls secret on its own. DNS-01 on Cloudflare
+# (apps/cluster-issuer/cluster/labk3s).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: argocd-server-tls
+  namespace: argocd
+spec:
+  secretName: argocd-server-tls
+  dnsNames:
+    - argo.lab.specht-labs.de
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+    group: cert-manager.io
