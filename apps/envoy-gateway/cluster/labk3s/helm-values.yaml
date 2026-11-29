@@ -10,6 +10,14 @@ deployment:
 
 certgen:
   job:
+    # The chart labels certgen's Job pods only app: certgen, which
+    # component:envoy-gateway-labk3s's selector (app.kubernetes.io/name in
+    # (gateway-helm,envoy)) misses: under enforcement its call to the API
+    # server would be dropped. The controller selects on control-plane and
+    # app.kubernetes.io/instance, which certgen doesn't carry.
+    pod:
+      labels:
+        app.kubernetes.io/name: gateway-helm
     resources:
       requests:
         cpu: 10m
