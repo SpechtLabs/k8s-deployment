@@ -57,6 +57,16 @@
       "dependencyDashboardApproval": true
     },
     {
+      "description": "Cilium is the CNI and enforces the catalog's network policy (apps/cilium-network-policies): a minor update can change policy behaviour, so review it (docs/cilium, how-to/upgrade-cilium). Patches still automerge.",
+      "matchDepNames": [
+        "cilium"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "automerge": false
+    },
+    {
       "description": "Group GitHub Actions updates together.",
       "matchManagers": [
         "github-actions"

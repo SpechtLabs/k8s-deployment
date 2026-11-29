@@ -12,6 +12,10 @@ metadata:
     backstage.io/kubernetes-label-selector: app=operator
     # The operator and every proxy it runs (tailnet-ingress, the egress Services).
     specht-labs.de/cilium-selector: '*'
+    # WireGuard from tailnet peers that open a direct connection to a proxy,
+    # on whatever UDP port it listens on.
+    specht-labs.de/cilium-ports: udp:*
+    specht-labs.de/cilium-allow: entity:world
   tags: [networking, tailscale]
   links:
     - url: https://tailscale.com/kb/1236/kubernetes-operator
