@@ -70,6 +70,10 @@ monitoring:
 config:
   cluster:
     default_topic_replications: 3
+    # Tempo's tempo-traces needs 3 partitions (one per block-builder and
+    # live-store). Its first client created the topic through the broker's
+    # auto-create, with the default of 1 partition (2026-11-29).
+    default_topic_partitions: 3
     # Tempo creates its topic (ingest.kafka.auto_create_topic_enabled).
     auto_create_topics_enabled: true
     log_retention_ms: 14400000        # 4h

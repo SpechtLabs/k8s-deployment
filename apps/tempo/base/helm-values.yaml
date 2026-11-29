@@ -213,8 +213,13 @@ gateway:
     limits:
       memory: 128Mi
 
+# No caches (~200 trace queries a day, docs/observability caches). The chart
+# writes a memcached cache config whether or not memcached runs, so every
+# component logged failed lookups of tempo-memcached; an empty list turns it off.
 memcached:
   enabled: false
+cache:
+  caches: []
 
 # Mimir's chart runs the one rollout-operator in lgtm.
 rollout_operator:
