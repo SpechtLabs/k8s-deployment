@@ -1,4 +1,9 @@
 rollOutCiliumPods: true
+
+# The default deny (apps/cilium-network-policies) reports what it would
+# drop (Hubble verdict AUDIT) and forwards it. docs/cilium: Roll out the
+# default deny.
+policyAuditMode: true
 priorityClassName: "system-node-critical"
 
 # The agent's own metrics (:9962), scraped by grafana-k8s-monitoring's Alloy
