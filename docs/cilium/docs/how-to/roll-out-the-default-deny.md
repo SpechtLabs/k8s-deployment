@@ -1,0 +1,149 @@
+# Roll out the default deny
+
+Use this to turn the rendered policy from a file into enforcement: first in audit mode, where Cilium only reports what it would drop, then for real. It's also where to come back to for rolling it back.
+
+**Before you start:** as of 2026-11-29 nothing here has been done. No Argo CD Application syncs `apps/cilium-network-policies`, and `policyAuditMode` isn't set. Plan for at least a week in audit mode: CronJobs, nightly backups and certificate renewals run rarely, and each one that's missing from the catalog only shows up when it runs.
+
+Make sure first:
+
+- **The Cilium metrics are in Mimir.** The *Agents up / nodes* stat on [Cilium / Agent & operator](https://spechtlabs.grafana.net/d/cilium-agent-operator) shows 9/9, and [Cilium / Network policy](https://spechtlabs.grafana.net/d/cilium-network-policy) has data. Without them the audit alert can't fire and you'd be reviewing blind.
+- **`policies.yaml` on `main` is the current render.** Merge Backstage's open pull request, or [render locally](check-a-policy-change-locally.md) and compare. On 2026-11-29 the committed file still had the old `cilium:scrape-pods` rule, which the catalog no longer has.
+- **The render has no problems.** The **Problems** tab on Backstage's Network policy page is empty, or every warning is understood.
+
+## 1. Turn on audit mode
+
+In [`apps/cilium/base/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium/base/helm-values.yaml), at the top level:
+
+```yaml
+# The default deny (apps/cilium-network-policies) reports what it would
+# drop (Hubble verdict AUDIT) and forwards it. docs/cilium: Roll out the
+# default deny.
+policyAuditMode: true
+```
+
+Only specht-labs uses `base/`; labk3s has its own values. Push it. Argo CD syncs the `cilium` Application, and since `rollOutCiliumPods: true` the agents restart, two at a time: about five minutes for all nine. Check:
+
+```sh
+kubectl -n kube-system get cm cilium-config -o jsonpath='{.data.policy-audit-mode}{"\n"}'
+kubectl -n kube-system rollout status ds/cilium
+```
+
+The first prints `true`.
+
+## 2. Apply the policy
+
+Add the Application to [`argo-apps/specht-labs/network.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/argo-apps/specht-labs/network.yaml), after `cilium`:
+
+```yaml
+- name: cilium-network-policies
+  path: apps/cilium-network-policies/cluster/specht-labs
+  namespace: kube-system
+  wave: "-1"
+```
+
+Push it, then check:
+
+```sh
+kubectl -n argocd get application cilium-network-policies
+kubectl get ccnp
+```
+
+`kubectl get ccnp` lists `default-deny` and the `allow-*` policies.
+
+From this moment, audit mode or not, two things change for every pod outside kube-system. Its DNS queries go through each node's DNS proxy, because the default deny's one allow is DNS with a DNS rule. And every new connection gets a policy verdict. So the DNS series (`hubble_dns_*`), the policy verdicts and the DNS SLO start reporting now, and Hubble starts showing names for destinations outside the cluster.
+
+## 3. Watch what would be dropped
+
+For a week or more:
+
+- **The alert.** *Network policy — default deny would drop traffic* fires once per workload pair and direction that audit mode let through; [its runbook section](respond-to-a-cilium-alert.md#cil-policy-audit) covers the fix. It also catches a one-off CronJob.
+- **The dashboard.** The *Rollout status* and *Top workload pairs* rows on [Cilium / Network policy](https://spechtlabs.grafana.net/d/cilium-network-policy): *Top pairs by AUDIT verdicts (would be dropped)* over the last 7 days is your to-do list, and *Dropped or AUDIT flows to the world by workload* names the external destinations.
+- **The flows**, for the port of a pair:
+
+  ```sh
+  kubectl -n kube-system exec $agent -c cilium-agent -- hubble observe --verdict AUDIT --follow
+  ```
+
+  `$agent` is the agent on the source's node for egress, the destination's for ingress (how to find it: [Watch flows with Hubble](watch-flows-with-hubble.md)); Hubble UI covers all nodes at once.
+- **DNS.** *Cilium — DNS proxy failing* and the *Cilium — DNS resolution* SLO. If DNS through the proxy goes badly, roll back (below) before anything else.
+
+Each `AUDIT` is a missing relation, port or destination. Fix it in the catalog ([Allow a new flow](allow-a-new-flow.md)), and merge Backstage's pull request. Don't edit `policies.yaml`.
+
+Known gaps to look for:
+
+- The control-plane load balancer's address is pinned as `cidr:91.98.221.216/32` on `api:specht-labs-kubernetes-api` (`apps/cluster-api/cluster/specht-labs/catalog-info.yaml`). It changes if the load balancer is recreated.
+- `component:tailscale` and `component:tka` reach `entity:world` on every port (their `dependsOn: resource:tailnet`): WireGuard to peers and DERP anywhere. The other direction is modelled too: `component:tailscale` has `specht-labs.de/cilium-allow: entity:world` with `cilium-ports: udp:*`, so direct WireGuard connections that peers start reach the proxies on any UDP port. Watch for `AUDIT` verdicts into the `tailscale` namespace on TCP, which that allow doesn't cover.
+- Alloy reaches the nodes (`entity:host`, `entity:remote-node`) on every port (rule `cilium:scrape-nodes`). Narrow it to the node ports the audit shows, if you want.
+
+## 4. Enforce
+
+When a full week has gone by without a new `AUDIT` pair, set `policyAuditMode: false` (or remove the line and its comment) and push. The agents restart again. Then watch for a day:
+
+- *Network policy — denied traffic rising* for drops that are new;
+- *Agent policy-denied drops by node* and *Top pairs by dropped verdicts* on Cilium / Network policy;
+- the app alerts, which will be the first to notice a missed flow.
+
+`kubectl -n kube-system exec $agent -c cilium-agent -- cilium-dbg endpoint list` shows ingress and egress enforcement `Enabled` for pods outside kube-system.
+
+## Roll back {#roll-back}
+
+From quickest to narrowest:
+
+1. **Break-glass: the default deny off now.** Stop Argo CD from re-applying, delete `default-deny`. Everything is allowed again within seconds. See [Break-glass](#break-glass) below; use it when traffic is failing and can't wait.
+2. **Audit mode back on.** Set `policyAuditMode: true` again and push. Nothing gets dropped by policy once Argo CD has synced and the agents have restarted, five minutes or so; the policies stay, and you can keep watching `AUDIT`.
+3. **One namespace out.** Add it to `spec.defaultDeny.exclude` in [`policy/policy.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/cilium-network-policies/cluster/specht-labs/policy/policy.yaml). Its pods go back to open, everyone else stays enforced. It goes through Backstage's pull request, so it takes up to 90 minutes: right for a lasting exception, too slow for an outage.
+4. **The policy gone for good.** Remove the `cilium-network-policies` element from `network.yaml` and push. The Applications the `network` ApplicationSet generates carry Argo CD's `resources-finalizer.argocd.argoproj.io` (the `cilium` one does), so deleting the Application deletes its policies with it. Check with `kubectl get ccnp`.
+
+## Break-glass {#break-glass}
+
+Use this when the enforced policy is dropping traffic that matters and the catalog fix can't wait for Backstage's pull request. It turns the whole default deny off at once: every `allow-*` policy sets `enableDefaultDeny: false`, so without `default-deny` no pod is in default deny any more, and Cilium allows everything again as soon as the agents drop the policy.
+
+The Application is `cilium-network-policies`, the one [step 2](#2-apply-the-policy) adds to `argo-apps/specht-labs/network.yaml`. Three things would put `default-deny` back, and each needs stopping, from the top down:
+
+- the root Application `1-meta-specht-labs-cluster` (`argo-apps/specht-labs/specht-labs.yaml`) re-applies the `network` ApplicationSet on its next automated sync, which a push to `main` triggers;
+- the `network` ApplicationSet resets its Applications to its template (`applicationsetcontroller.policy: sync`), so a sync policy you change on the Application alone comes back within seconds;
+- the Application's own automated sync with self-heal re-creates a deleted `default-deny`.
+
+1. Stop the root Application from re-applying the ApplicationSet:
+
+   ```sh
+   kubectl -n argocd patch application 1-meta-specht-labs-cluster --type merge -p '{"spec":{"syncPolicy":null}}'
+   ```
+
+2. Tell the ApplicationSet to leave the Application's sync policy alone:
+
+   ```sh
+   kubectl -n argocd patch applicationset network --type merge \
+     -p '{"spec":{"ignoreApplicationDifferences":[{"name":"cilium-network-policies","jsonPointers":["/spec/syncPolicy"]}]}}'
+   ```
+
+3. Turn off the Application's automated sync:
+
+   ```sh
+   kubectl -n argocd patch application cilium-network-policies --type merge -p '{"spec":{"syncPolicy":null}}'
+   ```
+
+   With the argocd CLI logged in, `argocd app set cilium-network-policies --sync-policy none` does the same.
+4. Delete the default deny:
+
+   ```sh
+   kubectl delete ciliumclusterwidenetworkpolicy default-deny
+   ```
+
+5. Check traffic flows: `hubble observe --verdict DROPPED --follow` in the affected agent shows no more `Policy denied`, and the app recovers. Argo CD now shows `cilium-network-policies` OutOfSync; that's expected.
+6. Fix the catalog ([Allow a new flow](allow-a-new-flow.md)) and merge Backstage's pull request with the fix.
+
+!!! warning "Unverified"
+    Written from Argo CD's documented behaviour and this cluster's setup (root Application without self-heal, ApplicationSet policy `sync`); nobody has run it here yet. After step 3, check within a minute that `kubectl -n argocd get application cilium-network-policies -o jsonpath='{.spec.syncPolicy}'` stays empty, and after step 4 that `kubectl get ccnp default-deny` stays gone.
+
+### Back to normal
+
+Once the fix is merged and `policies.yaml` on `main` has the missing allow:
+
+1. Re-sync the root Application from git. In the Argo CD UI, *Sync* on `1-meta-specht-labs-cluster`, or `argocd app sync 1-meta-specht-labs-cluster`. That restores its own sync policy and the ApplicationSet without `ignoreApplicationDifferences`.
+2. The ApplicationSet then resets `cilium-network-policies` to its template, automated sync with self-heal included, and Argo CD re-creates `default-deny`.
+3. Check: `kubectl get ccnp default-deny` exists again, the Application is Synced, and the flow that broke shows `ALLOWED` with `hubble observe --type policy-verdict`.
+
+## Check it worked
+
+After step 4, pods outside kube-system reach what the catalog says and nothing else: `hubble observe --type policy-verdict` shows `ALLOWED` for their usual flows, and the only drops are ones you expected.

@@ -8,6 +8,9 @@ metadata:
   description: The cluster's CNI and kube-proxy replacement, with Hubble for flow visibility.
   annotations:
     argocd/app-name: cilium
+    # TechDocs (Diátaxis): docs/cilium/ in this repo, also covering the
+    # network policy (apps/cilium-network-policies).
+    backstage.io/techdocs-ref: url:https://github.com/SpechtLabs/k8s-deployment/tree/main/docs/cilium
     backstage.io/kubernetes-namespace: kube-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/part-of=cilium
     specht-labs.de/cilium-metrics-ports: tcp:9966

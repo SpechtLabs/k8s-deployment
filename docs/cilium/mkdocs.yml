@@ -1,0 +1,50 @@
+site_name: Cilium
+site_description: Cilium on the specht-labs cluster (CNI, kube-proxy replacement, Hubble) and its catalog-driven network policy
+repo_url: https://github.com/SpechtLabs/k8s-deployment
+edit_uri: edit/main/docs/cilium/docs/
+nav:
+  - Overview: index.md
+  - Tutorials:
+      - tutorials/index.md
+      - Trace a flow from the catalog to a Hubble verdict: tutorials/trace-a-flow-from-the-catalog-to-a-hubble-verdict.md
+  - How-to guides:
+      - how-to/index.md
+      - Respond to a Cilium alert: how-to/respond-to-a-cilium-alert.md
+      - Debug "a pod can't reach X": how-to/debug-a-pod-cant-reach-x.md
+      - Watch flows with Hubble: how-to/watch-flows-with-hubble.md
+      - Allow a new flow: how-to/allow-a-new-flow.md
+      - Add an app to the policy: how-to/add-an-app-to-the-policy.md
+      - Check a policy change locally: how-to/check-a-policy-change-locally.md
+      - Review and merge the policy pull request: how-to/review-and-merge-the-policy-pull-request.md
+      - Roll out the default deny: how-to/roll-out-the-default-deny.md
+      - Upgrade Cilium: how-to/upgrade-cilium.md
+  - Reference:
+      - reference/index.md
+      - Cilium on specht-labs: reference/deployment.md
+      - Catalog annotations: reference/annotations.md
+      - The policy entity (kind Cilium): reference/policy-entity.md
+      - Rule entities: reference/rules.md
+      - Endpoints and their flows: reference/endpoints-and-flows.md
+      - Policy pipeline files: reference/policy-pipeline.md
+      - Dashboards: reference/dashboards.md
+      - Alerts and SLOs: reference/alerts-and-slos.md
+      - Metrics and labels: reference/metrics.md
+  - Explanation:
+      - explanation/index.md
+      - How the catalog becomes the policy: explanation/how-the-catalog-becomes-the-policy.md
+      - Why gateways run the other way: explanation/why-gateways-run-the-other-way.md
+      - Cilium identities you meet here: explanation/cilium-identities.md
+      - Why kube-system stays open: explanation/why-kube-system-stays-open.md
+      - Audit mode: explanation/audit-mode.md
+      - Why these Hubble metric contexts: explanation/hubble-metric-contexts.md
+plugins:
+  - techdocs-core
+# Explicit heading ids ({#...}): the alert sections keep the anchors the
+# rules' and SLOs' runbook_url points at (the rule uid, slo-<SLO name>).
+markdown_extensions:
+  - attr_list
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

@@ -1,0 +1,17 @@
+# Why these Hubble metric contexts
+
+Hubble metrics are counters over flows, and their labels are whatever you ask for: each metric's `sourceContext`, `destinationContext` and `labelsContext` decide which parts of a flow become label values. Ask for pod names and every series is per pod pair. On a cluster where a rollout replaces every pod, each rollout then starts a fresh set of series, and the old ones stay in Mimir's ingesters until the next head compaction.
+
+The spechtlabs Mimir tenant has a series limit, and it has been hit. On 2026-11-24 it stood at 200,000, every ingester reached it, and Mimir rejected all new series for the tenant, SLO recordings and metrics-generator output included. The limit went to 300,000 that day, and to 450,000 on 2026-11-29 for Cilium's metrics, with the ingesters at 4 GiB ([`apps/mimir/base/helm-values.yaml`](https://github.com/SpechtLabs/k8s-deployment/blob/main/apps/mimir/base/helm-values.yaml) has the history). The tenant held about 171,000 series that day. Raising it further means more ingester memory first, so the Hubble metrics are kept to labels that don't multiply with rollouts.
+
+The rule the values follow: **namespaces and workloads, never pods.**
+
+- **`flow`, `tcp`, `icmp`, `drop`** carry `source_namespace` and `destination_namespace`. That's enough to say "drops from monitoring to lgtm went up"; `hubble observe` finds the pod. `drop` also sets namespace contexts, so its `source` and `destination` hold namespaces too; the network policy dashboard's drop panels group by those.
+- **`dns`** uses namespace contexts and adds `query`, the name asked for, because "which names fail" is the question every DNS problem starts with, and names are a bounded set per namespace. `ignoreAAAA` drops AAAA queries: the cluster is IPv4 only, and every lookup would otherwise count twice. Mind the direction: a response's source is CoreDNS, so group responses by `destination` for the client.
+- **`policy`** goes one level finer, to `workload-name`, with `reserved-identity` as the fallback. The rollout's question is "which workload pair would the default deny cut", and a namespace pair is too coarse when a namespace holds several apps (`monitoring`, `lgtm`, `envoy-gateway-system`). Workload names survive rollouts; for traffic that isn't a pod, the reserved identity (`reserved:world`, `reserved:remote-node`, `reserved:host`, `reserved:kube-apiserver`) is the useful answer and is what the alerts print.
+- **`flows-to-world`** names the destination by `dns` where Cilium knows it, `ip` otherwise, plus `port`, and the source by namespace and workload. It answers "do the `toFQDNs` rules cover what workloads reach", which a namespace pair with `reserved:world` can't. `any-drop` counts flows dropped for any reason, not only policy, so a world destination that fails for another reason shows too. Names are only known once the DNS proxy is in the path; before that, `destination` is an IP.
+- **`port-distribution`** and **`http`** come with the chart's dashboards. `http` stays empty: there's no L7 visibility on this cluster.
+
+Things deliberately left out: per-pod contexts anywhere, `labelsContext` on `port-distribution`, and the L7 HTTP dashboard.
+
+If a new question needs a finer label, add it to one metric, check the series count first (`count({__name__=~"hubble_.+", cluster="specht-labs"})` in Explore on `mimir-spechtlabs`), and watch it for a rollout or two.
