@@ -36,6 +36,9 @@ spec:
               protocol: UDP
             - port: "53"
               protocol: TCP
+          rules:
+            dns:
+              - matchPattern: "*"
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
@@ -56,6 +59,16 @@ spec:
     ingress: false
     egress: false
   ingress:
+    # from resource:lab-gateway
+    #   component:argocd-labk3s is exposed through resource:lab-gateway
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: lab
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # from component:tailscale-labk3s
     #   allowed by component:argocd-labk3s (specht-labs.de/cilium-allow)
     - fromEndpoints:
@@ -80,24 +93,99 @@ spec:
             io.kubernetes.pod.namespace: argocd
             app.kubernetes.io/part-of: argocd
   egress:
-    # to entity:world
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (*.github.io: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.jetstack.io: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.hetzner.cloud: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.specht-labs.de: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (helm.cilium.io: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (pkgs.tailscale.com: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.redpanda.com: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (registry-1.docker.io: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (auth.docker.io: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (production.cloudflare.docker.com: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:helm-chart-repositories (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s consumes api:tsidp-oidc (idp.sphinx-map.ts.net: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s depends on component:github (github.com: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s depends on component:github (api.github.com: no L7 proxy on this cluster, so the world)
-    #   component:argocd-labk3s depends on component:github (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
-    - toEntities:
-        - world
+    # to fqdn:*.github.io
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchPattern: "*.github.io"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:charts.jetstack.io
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: charts.jetstack.io
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:charts.hetzner.cloud
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: charts.hetzner.cloud
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:charts.specht-labs.de
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: charts.specht-labs.de
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:helm.cilium.io
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: helm.cilium.io
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:pkgs.tailscale.com
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: pkgs.tailscale.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:charts.redpanda.com
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: charts.redpanda.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:registry-1.docker.io
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: registry-1.docker.io
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:auth.docker.io
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: auth.docker.io
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:production.cloudflare.docker.com
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: production.cloudflare.docker.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:production.cloudfront.docker.com
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: production.cloudfront.docker.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:*.githubusercontent.com
+    #   component:argocd-labk3s consumes api:helm-chart-repositories
+    #   component:argocd-labk3s depends on component:github
+    - toFQDNs:
+        - matchPattern: "*.githubusercontent.com"
       toPorts:
         - ports:
             - port: "443"
@@ -109,6 +197,30 @@ spec:
       toPorts:
         - ports:
             - port: "6443"
+              protocol: TCP
+    # to fqdn:idp.sphinx-map.ts.net
+    #   component:argocd-labk3s consumes api:tsidp-oidc
+    - toFQDNs:
+        - matchName: idp.sphinx-map.ts.net
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:github.com
+    #   component:argocd-labk3s depends on component:github
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:api.github.com
+    #   component:argocd-labk3s depends on component:github
+    - toFQDNs:
+        - matchName: api.github.com
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
     # its own pods
     - toEndpoints:
@@ -268,18 +380,12 @@ spec:
             io.kubernetes.pod.namespace: cert-manager
             app.kubernetes.io/instance: cert-manager
   egress:
-    # to entity:world
-    #   component:cert-manager-labk3s consumes api:cloudflare-api (api.cloudflare.com: no L7 proxy on this cluster, so the world)
-    #   component:cert-manager-labk3s consumes api:letsencrypt-acme (acme-v02.api.letsencrypt.org: no L7 proxy on this cluster, so the world)
-    #   rule cilium:labk3s-cert-manager-propagation-check (*.ns.cloudflare.com: no L7 proxy on this cluster, so the world)
-    - toEntities:
-        - world
+    # to fqdn:api.cloudflare.com
+    #   component:cert-manager-labk3s consumes api:cloudflare-api
+    - toFQDNs:
+        - matchName: api.cloudflare.com
       toPorts:
         - ports:
-            - port: "53"
-              protocol: TCP
-            - port: "53"
-              protocol: UDP
             - port: "443"
               protocol: TCP
     # to entity:kube-apiserver
@@ -290,11 +396,29 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
+    # to fqdn:acme-v02.api.letsencrypt.org
+    #   component:cert-manager-labk3s consumes api:letsencrypt-acme
+    - toFQDNs:
+        - matchName: acme-v02.api.letsencrypt.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # its own pods
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: cert-manager
             app.kubernetes.io/instance: cert-manager
+    # to fqdn:*.ns.cloudflare.com
+    #   rule cilium:labk3s-cert-manager-propagation-check
+    - toFQDNs:
+        - matchPattern: "*.ns.cloudflare.com"
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: TCP
+            - port: "53"
+              protocol: UDP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
@@ -467,10 +591,10 @@ spec:
             io.kubernetes.pod.namespace: external-dns
             app.kubernetes.io/instance: external-dns
   egress:
-    # to entity:world
-    #   component:external-dns-labk3s consumes api:cloudflare-api (api.cloudflare.com: no L7 proxy on this cluster, so the world)
-    - toEntities:
-        - world
+    # to fqdn:api.cloudflare.com
+    #   component:external-dns-labk3s consumes api:cloudflare-api
+    - toFQDNs:
+        - matchName: api.cloudflare.com
       toPorts:
         - ports:
             - port: "443"
@@ -694,8 +818,15 @@ spec:
         - ports:
             - port: "6443"
               protocol: TCP
+    # to fqdn:api.tailscale.com
+    #   component:tailscale-labk3s consumes api:tailscale-api
+    - toFQDNs:
+        - matchName: api.tailscale.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # to entity:world
-    #   component:tailscale-labk3s consumes api:tailscale-api (api.tailscale.com: no L7 proxy on this cluster, so the world)
     #   component:tailscale-labk3s depends on resource:tailnet
     #   every port: no specht-labs.de/cilium-ports
     - toEntities:
@@ -823,6 +954,16 @@ spec:
             io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.envoyproxy.io/owning-gateway-name: lab
   egress:
+    # to component:argocd-labk3s
+    #   component:argocd-labk3s is exposed through resource:lab-gateway
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # its own pods
     - toEndpoints:
         - matchLabels:
