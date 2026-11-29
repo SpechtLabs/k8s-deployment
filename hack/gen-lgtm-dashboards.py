@@ -335,7 +335,12 @@ def ts(title, targets, unit="short", desc="", stack=False):
     return {"type": "timeseries", "title": title, "description": desc, "targets": targets,
             "fieldConfig": {"defaults": {"unit": unit, "custom": {
                 "lineWidth": 1, "fillOpacity": 10 if not stack else 30, "showPoints": "never",
-                "stacking": {"mode": "normal" if stack else "none"}}}, "overrides": []},
+                "stacking": {"mode": "normal" if stack else "none"}}},
+                # Requests, limits and capacities are reference lines: dashed, unfilled.
+                "overrides": [{"matcher": {"id": "byRegexp", "options": "^(request|limit|capacity)$"},
+                               "properties": [{"id": "custom.fillOpacity", "value": 0},
+                                              {"id": "custom.lineStyle", "value": {"fill": "dash", "dash": [10, 10]}},
+                                              {"id": "color", "value": {"mode": "fixed", "fixedColor": "red"}}]}]},
             "options": {"legend": {"displayMode": "list", "placement": "bottom"},
                         "tooltip": {"mode": "multi", "sort": "desc"}}}
 
