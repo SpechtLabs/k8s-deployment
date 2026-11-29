@@ -44,9 +44,40 @@ kubeProxyReplacement: "false"
 # the k3s API (SpechtLabs/homelab modules/k3s-server).
 k8sServiceHost: labk3s.sphinx-map.ts.net
 k8sServicePort: "6443"
-l7Proxy: false
+# Cilium's L7 proxy (Envoy, the cilium-envoy DaemonSet) and with it DNS-aware
+# (toFQDNs) and HTTP policies. Envoy's tcmalloc needs a 48-bit address space:
+# the Pi 4/CM4 nodes boot SpechtLabs/rpi-kernel's 48-bit build of the stock
+# kernel since 2026-11-29 (homelab modules/rpi-kernel), the leader's Pi 5
+# kernel has 47 bits. On a stock rpi-v8 kernel cilium-envoy aborts at start
+# ("MmapAligned() failed"), and so would every L7 redirect on that node.
+l7Proxy: true
 envoy:
-  enabled: false
+  enabled: true
+  # Like the agent: every NoSchedule taint, only the usual NoExecute ones.
+  tolerations:
+    - operator: Exists
+      effect: NoSchedule
+    - operator: Exists
+      effect: PreferNoSchedule
+    - key: node.kubernetes.io/not-ready
+      operator: Exists
+      effect: NoExecute
+    - key: node.kubernetes.io/unreachable
+      operator: Exists
+      effect: NoExecute
+  priorityClassName: system-node-critical
+  # hostNetwork :9964, scraped over the tailnet like the agent's :9962
+  # (api:labk3s-node-mesh in SpechtLabs/homelab grants it).
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      memory: 256Mi
 
 # k3s's controller-manager hands each node its podCIDR (10.42.x.0/24), as it
 # did for flannel; Cilium uses those.
