@@ -1,0 +1,25 @@
+# Backstage catalog: this app's entities. Not part of the kustomization;
+# Backstage reads it through the Location in the repo-root catalog-info.yaml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: prometheus-operator-crds-labk3s
+  annotations:
+    # ArgoCD cards from the labk3s ArgoCD, through Backstage's /argocd/labk3s
+    # proxy.
+    argocd/app-name: prometheus-operator-crds
+    argocd/proxy-url: /argocd/labk3s
+  title: Prometheus Operator CRDs (labk3s)
+  description: ServiceMonitor, PodMonitor and the other monitoring.coreos.com CRDs on labk3s, for Alloy's prometheusOperatorObjects. No operator runs.
+  tags: [monitoring]
+  links:
+    - url: https://github.com/prometheus-community/helm-charts/tree/main/charts/prometheus-operator-crds
+      title: Helm chart
+      icon: github
+spec:
+  type: library
+  lifecycle: production
+  owner: group:spechtlabs
+  system: labk3s
+  dependsOn:
+    - resource:labk3s

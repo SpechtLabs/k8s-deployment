@@ -20,3 +20,5 @@ spec:
       selfHeal: true
     syncOptions:
       - ServerSideApply=true
+      # Its ServiceMonitors need the prometheus-operator-crds Application's CRDs.
+      - SkipDryRunOnMissingResource=true

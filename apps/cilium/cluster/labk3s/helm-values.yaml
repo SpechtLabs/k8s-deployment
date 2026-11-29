@@ -52,10 +52,22 @@ cni:
       cpu: null
       memory: 256Mi
 
-# Hubble in the agent only, for `hubble observe` inside a cilium pod while
-# debugging, over its unix socket. No TCP listener, so no relay (it would need
-# tcp:4244 between the nodes), no UI, and no TLS certificates for Helm to
-# regenerate on every Argo CD render.
+# Metrics as on specht-labs (apps/cilium/base/helm-values.yaml), so the shared
+# Cilium dashboards, SLOs and alerts work for both clusters: agent :9962,
+# operator :9963, Hubble :9965, each with a ServiceMonitor that Alloy picks up
+# (grafana-k8s-monitoring, prometheusOperatorObjects). The CRDs come from the
+# prometheus-operator-crds Application; trustCRDsExist skips the chart's
+# capability check, which a kustomize render can't answer.
+prometheus:
+  enabled: true
+  serviceMonitor:
+    enabled: true
+    trustCRDsExist: true
+
+# Hubble in the agent, for its metrics and for `hubble observe` inside a cilium
+# pod over its unix socket. No TCP listener, so no relay (it would need tcp:4244
+# between the nodes), no UI, and no TLS certificates for Helm to regenerate on
+# every Argo CD render.
 hubble:
   enabled: true
   listenAddress: ""
@@ -65,6 +77,21 @@ hubble:
     enabled: false
   ui:
     enabled: false
+  # The same list as specht-labs, so the label sets match. Without the L7/DNS
+  # proxy, dns, http and flows-to-world's names stay empty here.
+  metrics:
+    serviceMonitor:
+      enabled: true
+    enabled:
+      - dns:query;ignoreAAAA;sourceContext=namespace;destinationContext=namespace
+      - drop:sourceContext=namespace;destinationContext=namespace;labelsContext=source_namespace,destination_namespace
+      - tcp:labelsContext=source_namespace,destination_namespace
+      - flow:labelsContext=source_namespace,destination_namespace
+      - icmp:labelsContext=source_namespace,destination_namespace
+      - port-distribution
+      - http
+      - policy:sourceContext=workload-name|reserved-identity;destinationContext=workload-name|reserved-identity;labelsContext=source_namespace,destination_namespace
+      - flows-to-world:any-drop;port;destinationContext=dns|ip;labelsContext=source_namespace,source_workload
 
 # Memory limits as on specht-labs, no CPU limits (a throttled agent stalls the
 # datapath). worker3 and worker4 have 2 GB.
@@ -92,6 +119,10 @@ cgroup:
 operator:
   # With ipam kubernetes the operator only garbage-collects; one is enough.
   replicas: 1
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
   rollOutPods: true
   priorityClassName: system-node-critical
   resources:
