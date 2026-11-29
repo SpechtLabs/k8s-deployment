@@ -26,6 +26,26 @@ spec:
 apiVersion: specht-labs.de/v1alpha1
 kind: Cilium
 metadata:
+  name: labk3s-scrape-nodes-without-agent
+  title: Alloy scrapes the kubelet of a node Cilium doesn't know
+  description: >-
+    A node whose Cilium agent isn't running (down on purpose, like
+    clusterpi-worker3 with its dead PoE HAT, or still joining) isn't a
+    remote-node to the other agents, only a tailnet address: world. Alloy
+    still discovers its kubelet from the Node object and tries tcp:10250
+    there. The nodes' addresses are tailnet ones, so this allows the kubelet
+    port on the tailnet's range; the tailnet policy decides the rest.
+spec:
+  type: rule
+  target: cilium:labk3s
+  owner: group:spechtlabs
+  from: [component:grafana-k8s-monitoring-labk3s]
+  to: [cidr:100.64.0.0/10]
+  ports: [tcp:10250]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
   name: labk3s-tailscale-portmapper
   title: Tailscale proxies look for a port mapper
   description: >-
