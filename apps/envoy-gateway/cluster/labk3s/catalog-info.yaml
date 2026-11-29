@@ -13,9 +13,10 @@ metadata:
     # is "its own pods"), for the labk3s network policy (cilium:labk3s).
     specht-labs.de/cilium-namespaces: envoy-gateway-system
     specht-labs.de/cilium-selector: app.kubernetes.io/name in (gateway-helm,envoy)
-    # Its admission webhook, called by the API server from a node address.
+    # Its admission webhook. The API servers run on the server nodes' host
+    # network: Cilium sees one as host on its own node, remote-node elsewhere.
     specht-labs.de/cilium-ports: tcp:9443
-    specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
+    specht-labs.de/cilium-allow: entity:kube-apiserver, entity:host, entity:remote-node
     specht-labs.de/cilium-metrics-ports: tcp:19001
   tags: [networking, gateway-api]
   links:

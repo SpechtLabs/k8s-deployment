@@ -13,15 +13,15 @@ metadata:
   description: >-
     The kubelets (metrics, cAdvisor, resource metrics, tcp:10250), the
     ceph-csi-rbd nodeplugin (tcp:8681), and Cilium's agent (tcp:9962), Hubble
-    (tcp:9965) and operator (tcp:9963) through their ServiceMonitors, all on
-    the nodes' host network.
+    (tcp:9965), operator (tcp:9963) and cilium-envoy (tcp:9964) through their
+    ServiceMonitors, all on the nodes' host network.
 spec:
   type: rule
   target: cilium:labk3s
   owner: group:spechtlabs
   from: [component:grafana-k8s-monitoring-labk3s]
   to: [entity:host, entity:remote-node]
-  ports: [tcp:10250, tcp:8681, tcp:9962, tcp:9963, tcp:9965]
+  ports: [tcp:10250, tcp:8681, tcp:9962, tcp:9963, tcp:9964, tcp:9965]
 ---
 apiVersion: specht-labs.de/v1alpha1
 kind: Cilium
@@ -79,3 +79,20 @@ spec:
   from: [component:argocd-labk3s]
   to: [component:tailscale-labk3s]
   ports: [tcp:443]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: labk3s-cert-manager-propagation-check
+  title: cert-manager checks DNS-01 propagation (labk3s)
+  description: >-
+    Before it asks Let's Encrypt to validate, cert-manager queries the
+    zone's authoritative nameservers (Cloudflare's) for the challenge record,
+    as on specht-labs (cert-manager-propagation-check).
+spec:
+  type: rule
+  target: cilium:labk3s
+  owner: group:spechtlabs
+  from: [component:cert-manager-labk3s]
+  to: [fqdn:*.ns.cloudflare.com]
+  ports: [udp:53, tcp:53]
