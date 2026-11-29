@@ -1,0 +1,42 @@
+fullnameOverride: external-dns
+
+provider:
+  name: cloudflare
+
+env:
+  - name: CF_API_TOKEN
+    valueFrom:
+      secretKeyRef:
+        name: cloudflare-api-token
+        key: api-token
+
+# Only LoadBalancer Services, and only their explicit annotations: the lab
+# Gateway's Tailscale Service carries *.lab.specht-labs.de and the VIP.
+sources:
+  - service
+extraArgs:
+  - --service-type-filter=LoadBalancer
+
+# lab.specht-labs.de and below, nothing else in the zone.
+domainFilters:
+  - lab.specht-labs.de
+
+# Never delete, as on specht-labs; still updates a record whose address changed.
+policy: upsert-only
+
+# Its own owner id, so specht-labs's external-dns (specht-labs-v2) and this
+# one never take over each other's records. txtPrefix: the wildcard's
+# ownership TXT can't sit at the literal "*" name.
+registry: txt
+txtOwnerId: labk3s
+txtPrefix: edns-
+
+serviceMonitor:
+  enabled: true
+
+resources:
+  requests:
+    cpu: 10m
+    memory: 48Mi
+  limits:
+    memory: 128Mi

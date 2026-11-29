@@ -1,0 +1,16 @@
+# *.lab.specht-labs.de for the Gateway's https listener, by DNS-01 on
+# Cloudflare (apps/cluster-issuer/cluster/labk3s).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lab-wildcard
+  namespace: envoy-gateway-system
+spec:
+  secretName: lab-wildcard-tls
+  dnsNames:
+    - "*.lab.specht-labs.de"
+    - lab.specht-labs.de
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+    group: cert-manager.io

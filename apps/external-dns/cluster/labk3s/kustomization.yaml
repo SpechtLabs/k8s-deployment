@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: external-dns
+
+# labk3s's own external-dns, for lab.specht-labs.de only: it publishes the
+# hostnames annotated on the lab Gateway's Tailscale Service
+# (../../envoy-gateway/cluster/labk3s). specht-labs's external-dns owns the
+# rest of the zone (txtOwnerId specht-labs-v2); the TXT registry keeps the two
+# apart, and the domain filters keep them from even looking.
+helmCharts:
+  - name: external-dns
+    repo: https://kubernetes-sigs.github.io/external-dns/
+    version: 1.24.0
+    releaseName: external-dns
+    namespace: external-dns
+    valuesFile: helm-values.yaml
+
+# The Cloudflare API token, the same as specht-labs's (copied, SOPS-encrypted).
+generators:
+  - ./secret-generator.yaml

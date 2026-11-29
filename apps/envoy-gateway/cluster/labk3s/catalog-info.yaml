@@ -1,0 +1,67 @@
+# Backstage catalog: this app's entities. Not part of the kustomization;
+# Backstage reads it through the Location in the repo-root catalog-info.yaml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: envoy-gateway-labk3s
+  title: Envoy Gateway (labk3s)
+  description: Gateway API controller on labk3s. Runs the Envoy proxies of the lab Gateway (*.lab.specht-labs.de).
+  annotations:
+    argocd/app-name: envoy-gateway
+    argocd/proxy-url: /argocd/labk3s
+    # The controller and the Envoy pods it runs (their xDS to the controller
+    # is "its own pods"), for the labk3s network policy (cilium:labk3s).
+    specht-labs.de/cilium-namespaces: envoy-gateway-system
+    specht-labs.de/cilium-selector: app.kubernetes.io/name in (gateway-helm,envoy)
+    # Its admission webhook, called by the API server from a node address.
+    specht-labs.de/cilium-ports: tcp:9443
+    specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
+    specht-labs.de/cilium-metrics-ports: tcp:19001
+  tags: [networking, gateway-api]
+  links:
+    - url: https://gateway.envoyproxy.io
+      title: Envoy Gateway docs
+      icon: docs
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: labk3s
+  consumesApis:
+    - api:labk3s-kubernetes-api-in-cluster
+  dependsOn:
+    - resource:labk3s
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: lab-gateway
+  title: lab Gateway
+  description: >-
+    labk3s's one way in from the tailnet: *.lab.specht-labs.de, the Tailscale
+    Service svc:lab-gateway in front of the Gateway's Envoy. TLS terminated
+    with the wildcard certificate, or passed through to apps that terminate
+    it themselves (Argo CD).
+  annotations:
+    argocd/app-name: envoy-gateway
+    argocd/proxy-url: /argocd/labk3s
+    specht-labs.de/cilium-namespaces: envoy-gateway-system
+    specht-labs.de/cilium-selector: gateway.envoyproxy.io/owning-gateway-name=lab
+    # Envoy listens on the Gateway's port + 10000; only the tailnet-ingress
+    # proxies reach it.
+    specht-labs.de/cilium-ports: tcp:10443
+    specht-labs.de/cilium-allow: component:tailscale-labk3s
+    # For other clusters' policies: their pods reach it over the tailnet, as
+    # the APIs behind it say (specht-labs.de/tailnet-dst: svc:lab-gateway).
+    specht-labs.de/cilium-dst: none
+  tags: [networking, gateway-api, tailscale]
+spec:
+  type: gateway
+  owner: group:spechtlabs
+  system: labk3s
+  dependsOn:
+    - component:envoy-gateway-labk3s
+    - component:tailscale-labk3s
+    - resource:letsencrypt-prod-labk3s
+    - resource:tailnet
+    - resource:labk3s

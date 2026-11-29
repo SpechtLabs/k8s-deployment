@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: envoy-gateway-system
+
+# labk3s's Gateway for *.lab.specht-labs.de, reached through one Tailscale
+# Service (svc:lab-gateway). Its own chart entry rather than ../../base, which
+# carries specht-labs's public Gateway and Hetzner load balancer; keep the
+# chart version in step with the base.
+#
+# Envoy needs a 48-bit address space (tcmalloc): the Pi 4/CM4 nodes boot
+# SpechtLabs/rpi-kernel's 48-bit build of the stock kernel since 2026-11-29
+# (homelab modules/rpi-kernel); on the stock rpi-v8 kernel Envoy aborts.
+helmCharts:
+  - name: gateway-helm
+    repo: oci://docker.io/envoyproxy
+    version: 1.10.0
+    releaseName: envoy-gateway
+    namespace: envoy-gateway-system
+    valuesFile: helm-values.yaml
+    includeCRDs: true
+
+resources:
+  - envoyproxy.yaml
+  - gatewayclass.yaml
+  - gateway.yaml
+  - certificate.yaml
+  - tailnet-service.yaml

@@ -2,9 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: cert-manager
 
+# letsencrypt-prod and -staging with Cloudflare DNS-01 challenges, like
+# specht-labs: labk3s is reachable only over the tailnet, so HTTP-01 can't
+# work, and DNS-01 issues the *.lab.specht-labs.de wildcard.
 resources:
   - ../../base/
-  - ./letsencrypt-prod-http01.yaml
 
 generators:
   - ./secret-generator.yaml

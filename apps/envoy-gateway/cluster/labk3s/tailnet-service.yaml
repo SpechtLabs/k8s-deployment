@@ -1,0 +1,38 @@
+# The lab Gateway's Envoy pods as the Tailscale Service svc:lab-gateway,
+# served by labk3s's tailnet-ingress ProxyGroup: the one way into labk3s's
+# apps from the tailnet. *.lab.specht-labs.de points at its VIP.
+#
+# Envoy Gateway owns the pods and its own Service (envoyproxy.yaml), so this
+# selects its pods by its labels and targets its container port: it listens
+# on port+10000 for ports below 1024 (443 -> 10443). Check after an Envoy
+# Gateway upgrade.
+#
+# Don't delete or rename this Service, or change tailscale.com/hostname or
+# tailscale.com/proxy-group: the operator deletes the Tailscale Service with
+# it, and a re-created one gets a new VIP, which the DNS record pins.
+# tailscale.com/tags tags the Tailscale Service (tag:k3s, the labk3s
+# operator's default, in no grant): access goes by svc:lab-gateway.
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-gateway-tailnet
+  namespace: envoy-gateway-system
+  annotations:
+    tailscale.com/proxy-group: tailnet-ingress
+    tailscale.com/hostname: lab-gateway
+    tailscale.com/tags: tag:k3s
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  allocateLoadBalancerNodePorts: false
+  selector:
+    app.kubernetes.io/component: proxy
+    app.kubernetes.io/managed-by: envoy-gateway
+    app.kubernetes.io/name: envoy
+    gateway.envoyproxy.io/owning-gateway-name: lab
+    gateway.envoyproxy.io/owning-gateway-namespace: envoy-gateway-system
+  ports:
+    - name: https
+      protocol: TCP
+      port: 443
+      targetPort: 10443

@@ -1,0 +1,42 @@
+# The lab Gateway: everything on *.lab.specht-labs.de, tailnet only.
+#
+# :443 carries two kinds of listener, told apart by SNI, as on specht-labs's
+# tailnet Gateway: `https` terminates TLS for *.lab.specht-labs.de with the
+# wildcard certificate (certificate.yaml) for HTTPRoutes; `tls` passes TLS
+# through to apps that terminate it themselves (Argo CD, gRPC and REST on one
+# port), one TLSRoute per hostname. The more specific hostname wins.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: lab
+  namespace: envoy-gateway-system
+spec:
+  gatewayClassName: envoy-lab
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.lab.specht-labs.de"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: lab-wildcard-tls
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: HTTPRoute
+        namespaces:
+          from: All
+    - name: tls
+      protocol: TLS
+      port: 443
+      tls:
+        mode: Passthrough
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: TLSRoute
+        namespaces:
+          from: All

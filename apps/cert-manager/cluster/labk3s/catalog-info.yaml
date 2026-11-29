@@ -20,7 +20,7 @@ metadata:
     specht-labs.de/cilium-ports: tcp:10250
     specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
   title: cert-manager (labk3s)
-  description: cert-manager on labk3s. No ClusterIssuer is deployed there through Argo CD.
+  description: cert-manager on labk3s. Issues the *.lab.specht-labs.de certificates from Let's Encrypt with DNS-01 challenges on Cloudflare (ClusterIssuer letsencrypt-prod).
   tags: [certificates]
   links:
     - url: https://cert-manager.io/docs/
@@ -35,6 +35,8 @@ spec:
   owner: group:spechtlabs
   system: labk3s
   consumesApis:
+    - api:letsencrypt-acme
+    - api:cloudflare-api
     - api:labk3s-kubernetes-api-in-cluster
   dependsOn:
     - resource:labk3s

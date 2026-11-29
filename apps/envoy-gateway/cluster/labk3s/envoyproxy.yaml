@@ -1,0 +1,34 @@
+# The lab Gateway's Envoy: two replicas on different nodes, behind a ClusterIP
+# only. Tailnet clients reach them through the Tailscale Service in
+# tailnet-service.yaml (svc:lab-gateway), served by the tailnet-ingress
+# ProxyGroup (../../../tailscale/cluster/labk3s).
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: lab
+  namespace: envoy-gateway-system
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyDeployment:
+        replicas: 2
+        pod:
+          affinity:
+            podAntiAffinity:
+              preferredDuringSchedulingIgnoredDuringExecution:
+                - weight: 100
+                  podAffinityTerm:
+                    topologyKey: kubernetes.io/hostname
+                    labelSelector:
+                      matchLabels:
+                        gateway.envoyproxy.io/owning-gateway-name: lab
+        container:
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 384Mi
+      envoyService:
+        type: ClusterIP

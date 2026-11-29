@@ -1,0 +1,31 @@
+# Backstage catalog: this app's entities. Not part of the kustomization;
+# Backstage reads it through the Location in the repo-root catalog-info.yaml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: external-dns-labk3s
+  title: external-dns (labk3s)
+  description: Publishes *.lab.specht-labs.de, the lab Gateway's Tailscale Service address, in the specht-labs.de zone (upsert-only, owner labk3s).
+  annotations:
+    argocd/app-name: external-dns
+    argocd/proxy-url: /argocd/labk3s
+    # Its pods, for the labk3s network policy (cilium:labk3s).
+    specht-labs.de/cilium-namespaces: external-dns
+    specht-labs.de/cilium-selector: app.kubernetes.io/instance=external-dns
+    specht-labs.de/cilium-metrics-ports: tcp:7979
+  tags: [networking, dns]
+  links:
+    - url: https://kubernetes-sigs.github.io/external-dns/
+      title: external-dns docs
+      icon: docs
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: labk3s
+  consumesApis:
+    - api:cloudflare-api
+    - api:labk3s-kubernetes-api-in-cluster
+  dependsOn:
+    - resource:labk3s
+    - resource:specht-labs.de
