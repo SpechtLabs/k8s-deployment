@@ -17,6 +17,13 @@ deployment:
 
 certgen:
   job:
+    # The chart labels the certgen pods only app: certgen. This puts them
+    # under component:envoy-gateway's selector (app.kubernetes.io/name in
+    # (gateway-helm,envoy)), so its network policy (the API server) covers the
+    # Job that runs on every install and upgrade.
+    pod:
+      labels:
+        app.kubernetes.io/name: gateway-helm
     resources:
       requests:
         cpu: 10m
