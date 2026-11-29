@@ -23,6 +23,25 @@ spec:
 apiVersion: specht-labs.de/v1alpha1
 kind: Cilium
 metadata:
+  name: tailscale-portmapper
+  title: Tailscale looks for a port mapper
+  description: >-
+    tailscaled in every proxy (the operator's ingress, egress and ProxyGroup
+    pods), and tka's embedded tsnet, probe the default gateway for NAT-PMP/PCP
+    (udp:5351) and UPnP (udp:1900) to open a port for direct connections. A
+    pod's gateway is its node's cilium_host address: Cilium's host. Nothing
+    answers; allowed so audit mode and enforcement stay quiet about it.
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:tailscale, component:tka]
+  to: [entity:host]
+  ports: [udp:5351, udp:1900]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
   name: beyla-nodes
   title: Beyla on the nodes reaches its cache and Alloy
   description: >-

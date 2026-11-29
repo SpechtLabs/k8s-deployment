@@ -29,14 +29,15 @@ metadata:
   name: labk3s-tailscale-portmapper
   title: Tailscale proxies look for a port mapper
   description: >-
-    tailscaled in every proxy probes its default gateway for NAT-PMP/PCP
-    (udp:5351) and UPnP (udp:1900) to open a port for direct connections.
-    A pod's gateway is its node's cilium_host address: Cilium's host.
+    tailscaled in every proxy, and tka's embedded tsnet, probe the default
+    gateway for NAT-PMP/PCP (udp:5351) and UPnP (udp:1900) to open a port for
+    direct connections. A pod's gateway is its node's cilium_host address:
+    Cilium's host.
 spec:
   type: rule
   target: cilium:labk3s
   owner: group:spechtlabs
-  from: [component:tailscale-labk3s]
+  from: [component:tailscale-labk3s, component:tka-labk3s]
   to: [entity:host]
   ports: [udp:5351, udp:1900]
 ---

@@ -316,6 +316,7 @@ metadata:
     specht-labs.de/cilium-dst: >-
       fqdn:*.github.io, fqdn:charts.jetstack.io, fqdn:charts.hetzner.cloud,
       fqdn:charts.specht-labs.de, fqdn:helm.cilium.io, fqdn:pkgs.tailscale.com,
+      fqdn:charts.redpanda.com,
       fqdn:registry-1.docker.io, fqdn:auth.docker.io,
       fqdn:production.cloudflare.docker.com, fqdn:*.githubusercontent.com
     specht-labs.de/cilium-ports: tcp:443
