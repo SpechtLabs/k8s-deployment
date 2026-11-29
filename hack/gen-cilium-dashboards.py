@@ -877,7 +877,7 @@ def both_clusters_row(y):
                 "max(kube_daemonset_status_desired_number_scheduled{%s}) - max(kube_daemonset_status_number_ready{%s})"
                 .replace("%s", KS),
                 gp(0, y + 1, 6, 7),
-                desc="cilium DaemonSet: desired minus ready pods, per cluster (kube-state-metrics). specht-labs has 9 nodes, labk3s 5.",
+                desc="cilium DaemonSet: desired minus ready pods, per cluster (kube-state-metrics); one agent per node, so desired is the node count.",
                 decimals=0,
             ),
             both(

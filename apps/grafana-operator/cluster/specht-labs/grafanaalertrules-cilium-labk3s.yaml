@@ -19,8 +19,9 @@
 # over tailscale0. So these specht-labs rules are left out: hubble-relay down
 # (no relay), DNS proxy failing and DNS answers failing (no DNS proxy:
 # hubble_dns_* and cilium_proxy_* never exist), and cilium-envoy is dropped from
-# the DaemonSet and restart rules. Five nodes (clusterpi-leader, a Pi 5;
-# clusterpi-worker1..4, Pi 4, worker3 and worker4 with 2 GB).
+# the DaemonSet and restart rules. No rule counts nodes: the DaemonSet rules
+# compare desired with ready, so nodes that join (the blades, 2026-11-29: three
+# k3s servers with embedded etcd, nine nodes) are covered as they come.
 # The Cilium metrics weren't in mimir-homelab yet when this was written
 # (2026-11-29); every rule on them has noDataState OK, and "metrics stopped"
 # only fires for series seen in the last day, so nothing fires before they

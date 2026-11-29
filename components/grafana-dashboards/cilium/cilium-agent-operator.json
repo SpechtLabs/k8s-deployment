@@ -13251,7 +13251,7 @@
         {
           "type": "timeseries",
           "title": "Agents not ready",
-          "description": "cilium DaemonSet: desired minus ready pods, per cluster (kube-state-metrics). specht-labs has 9 nodes, labk3s 5.",
+          "description": "cilium DaemonSet: desired minus ready pods, per cluster (kube-state-metrics); one agent per node, so desired is the node count.",
           "datasource": {
             "type": "datasource",
             "uid": "-- Mixed --"
