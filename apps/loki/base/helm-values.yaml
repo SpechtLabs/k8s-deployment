@@ -27,6 +27,10 @@ loki:
   structuredConfig:
     query_range:
       cache_instant_metric_results: true
+    # No usage reports to stats.grafana.org: nothing here should phone home, and
+    # the Cilium default deny only allows what the catalog lists.
+    analytics:
+      reporting_enabled: false
 
   commonConfig:
     replication_factor: 3        # zone-aware RF3, one replica per region

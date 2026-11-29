@@ -48,6 +48,10 @@ pyroscope:
   # structuredConfig sets the real backend: multi-tenant + Hetzner Object Storage.
   structuredConfig:
     multitenancy_enabled: true   # tenant set by X-Scope-OrgID
+    # No usage reports to stats.grafana.org: nothing here should phone home, and
+    # the Cilium default deny only allows what the catalog lists.
+    analytics:
+      reporting_enabled: false
     storage:
       backend: s3
       s3:

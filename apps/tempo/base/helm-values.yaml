@@ -10,6 +10,11 @@
 # topic is the write-ahead log, so losing a live-store or block-builder loses
 # no data; it catches up from its partition's offset.
 
+# No usage reports to stats.grafana.org (usage_report.reporting_enabled):
+# nothing here should phone home, and the Cilium default deny only allows
+# what the catalog lists.
+reportingEnabled: false
+
 fullnameOverride: tempo
 
 # Tenant from the X-Scope-OrgID header, set by the per-tenant HTTPRoutes.

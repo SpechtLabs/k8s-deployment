@@ -257,6 +257,10 @@ smoke_test:
 
 mimir:
   structuredConfig:
+    # No usage reports to stats.grafana.org: nothing here should phone home, and
+    # the Cilium default deny only allows what the catalog lists.
+    usage_stats:
+      enabled: false
     multitenancy_enabled: true
     common:
       storage:
