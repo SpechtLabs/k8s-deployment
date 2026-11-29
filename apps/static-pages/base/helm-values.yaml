@@ -180,3 +180,7 @@ configs:
     - domain: backstage-tailscale.specht-labs.de
       git:
         repository: SpechtLabs/backstage-plugin-tailscale
+
+    - domain: backstage-cilium.specht-labs.de
+      git:
+        repository: SpechtLabs/backstage-plugin-cilium
