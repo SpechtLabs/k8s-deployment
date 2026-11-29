@@ -16,6 +16,12 @@ backstage:
     tag: latest
     pullPolicy: IfNotPresent
 
+  # The chart's default command, plus OpenTelemetry: instrumentation.js (in
+  # the image since SpechtLabs/backstage added it; an image without it fails
+  # to start with this command) serves the backend's metrics on :9464 for the
+  # ServiceMonitor below.
+  command: ["node", "--require", "./instrumentation.js", "packages/backend"]
+
   # The chart only passes --config for its own ConfigMaps, and Backstage reads
   # no default files once any --config is given. Load the image's files first.
   args:
@@ -74,6 +80,13 @@ backstage:
     - name: NODE_OPTIONS
       value: --no-node-snapshot --max-old-space-size=768
 
+  # Prometheus metrics (instrumentation.js): catalog, scheduler, scaffolder,
+  # Node.js runtime.
+  extraPorts:
+    - name: metrics
+      containerPort: 9464
+      protocol: TCP
+
   # Resource policy: requests + a memory limit, no CPU limit.
   resources:
     requests:
@@ -109,6 +122,25 @@ backstage:
 
   # The database settings (pg, schema per plugin, POSTGRES_* env) ship in the
   # image's app-config.production.yaml.
+
+# The metrics port on the Service, for the ServiceMonitor. The HTTPRoute
+# still only sends traffic to 7007.
+service:
+  extraPorts:
+    - name: http-metrics
+      port: 9464
+      targetPort: metrics
+      protocol: TCP
+
+# Scraped by Alloy (grafana-k8s-monitoring's prometheusOperatorObjects) into
+# the spechtlabs Mimir tenant, as job "backstage". Dashboard, alerts and SLOs:
+# apps/grafana-operator/cluster/specht-labs (grafanadashboards-backstage.yaml,
+# grafanaalertrules-backstage.yaml, slos/backstage-*.yaml).
+metrics:
+  serviceMonitor:
+    enabled: true
+    port: http-metrics
+    path: /metrics
 
 # Its own service account: the Kubernetes plugin reads the cluster as it
 # (kubernetes-rbac.yaml).
