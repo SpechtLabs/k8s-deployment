@@ -19,6 +19,7 @@ resources:
   - ../../../../components/grafana-dashboards/home-assistant
   - ../../../../components/grafana-dashboards/ceph
   - ../../../../components/grafana-dashboards/cilium
+  - ../../../../components/grafana-dashboards/backstage
   - grafana.yaml
   # Folder hierarchy (Applications / Infrastructure › Providers, Ceph, Kubernetes Platform › Envoy Gateway).
   - grafana-folders.yaml
@@ -30,6 +31,8 @@ resources:
   - grafanadashboards-ceph.yaml
   # Cilium: the agent and operator, Hubble, and the network policy (Kubernetes Platform).
   - grafanadashboards-cilium.yaml
+  # Backstage, in Applications.
+  - grafanadashboards-backstage.yaml
   # Every SLO (error budgets, with the SLO plugin's own burn alerts), as
   # GrafanaManifests the operator applies: edit them there, never with gcx.
   - slos
@@ -55,6 +58,9 @@ resources:
   # Cilium: agents, datapath, policy health, and the network policy rollout
   # (audit verdicts, denied traffic). Runbooks: component:cilium's TechDocs.
   - grafanaalertrules-cilium.yaml
+  # Backstage: pod, database and backups, catalog, scheduled tasks, policy
+  # publishing (Applications). Runbooks: SpechtLabs/backstage's TechDocs.
+  - grafanaalertrules-backstage.yaml
   # Where alerts go: Grafana IRM (contact point) and the notification policy tree.
   - grafanacontactpoints.yaml
   - grafananotificationpolicy.yaml

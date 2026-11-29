@@ -1,0 +1,61 @@
+# SLO backstageavail: Backstage — Availability. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+apiVersion: slo.ext.grafana.app/v1alpha1
+kind: SLO
+metadata:
+  name: backstageavail
+spec:
+  name: Backstage — Availability
+  description: >-
+    Share of requests to Backstage (backstage.k8s.specht-labs.de, tailnet only) that the tailnet Envoy
+    Gateway answered without a 5xx, per envoy_cluster_upstream_rq_xx on route httproute/backstage/backstage/rule/0.
+    Envoy charges a 503 here too when the route has no healthy endpoint, so a backend that is down counts
+    as well as one that errors; 4xx (401s before sign-in, 404s) are served responses. Measured at the
+    gateway, so kubelet probes and in-cluster callers don't dilute it (Beyla sees ~15x more requests in
+    the pod). Baseline 2026-11-29: ≈1.1k requests/day, 0.39% 5xx over 7 days,
+    mostly 503s during deploys (strategy Recreate: no pod for 1–3 min) and one burst of 500s on 2026-11-25.
+    99% leaves ≈300 failed requests per 28d, about 40% of it spent at that baseline.
+  destinationDatasource:
+    uid: mimir-spechtlabs
+  query:
+    type: ratio
+    ratio:
+      successMetric:
+        prometheusMetric: >-
+          envoy_cluster_upstream_rq_xx{envoy_cluster_name="httproute/backstage/backstage/rule/0", envoy_response_code_class!="5"}
+      totalMetric:
+        prometheusMetric: envoy_cluster_upstream_rq_xx{envoy_cluster_name="httproute/backstage/backstage/rule/0"}
+      groupByLabels: []
+  objectives:
+  - value: 0.99
+    window: 28d
+  labels:
+  - key: service_name
+    value: backstage
+  - key: team_name
+    value: specht-labs
+  - key: tier
+    value: app
+  - key: sli
+    value: availability
+  alerting:
+    labels:
+    - key: service
+      value: backstage
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: summary
+        value: Backstage is failing requests fast (5xx / no healthy upstream at the gateway).
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#slo-backstageavail
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: summary
+        value: Backstage is failing a small share of requests over hours.
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#slo-backstageavail

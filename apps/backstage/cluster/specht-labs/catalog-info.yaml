@@ -20,6 +20,10 @@ metadata:
     specht-labs.de/cilium-ports: tcp:7007
     # OpenTelemetry metrics (instrumentation.js), scraped by Alloy.
     specht-labs.de/cilium-metrics-ports: tcp:9464
+    # The Grafana cards: the Backstage dashboard (Applications folder) and
+    # the alert rules labelled service=backstage.
+    grafana/dashboard-selector: "tags @> 'backstage'"
+    grafana/alert-label-selector: "service=backstage"
   tags: [developer-portal]
   links:
     - url: https://backstage.k8s.specht-labs.de

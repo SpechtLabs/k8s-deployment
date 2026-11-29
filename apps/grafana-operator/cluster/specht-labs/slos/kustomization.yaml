@@ -9,6 +9,8 @@ resources:
 configMapGenerator:
   - name: grafana-slos
     files:
+      - backstage-availability.yaml
+      - backstage-latency.yaml
       - bogen-web-availability.yaml
       - bogen-web-latency.yaml
       - cilium-datapath-delivery.yaml

@@ -1,0 +1,684 @@
+# Backstage HEALTH TARGETS: what the Backstage SLOs (slos/backstage-*.yaml,
+# measured at the tailnet gateway) can't see. An SLO only counts requests, so
+# it says nothing at night when nobody uses the portal, nor about the work
+# Backstage does on its own: the catalog, the scheduled tasks that publish
+# the Cilium and Tailscale policies, the database and its backups.
+#
+# Grafana-managed rules on the spechtlabs Mimir tenant (and one on its Loki),
+# in Applications next to the Backstage dashboard. Sources: kube-state-metrics
+# and cAdvisor; the backend's own OpenTelemetry metrics (job backstage, :9464,
+# SpechtLabs/backstage packages/backend/src/instrumentation.js); CNPG's
+# exporter on backstage-db (job backstage/backstage-db, :9187,
+# apps/backstage/cluster/specht-labs/postgres-podmonitor.yaml); Envoy on the
+# tailnet Gateway. Every query was checked against mimir-spechtlabs /
+# loki-spechtlabs on 2026-11-29; none fires today. The backend and CNPG
+# metrics weren't scraped yet then, so every rule treats NoData as OK, and
+# bs-metrics-absent only compares with what was scraped in the last day.
+#
+# All warnings: Backstage is the admins' portal, nothing serves users through
+# it, so nothing here pages at night (the availability SLO's fast burn does).
+# What is covered elsewhere: restarts (pf-pod-restarting), the backstage-tls
+# certificate (pf-cert-not-renewing), the database volume (pf-pvc-filling),
+# the Argo CD app (pf-argocd-app-unhealthy), all in grafanaalertrules-platform.yaml.
+#
+# Each rule's runbook is its section of Backstage's own TechDocs page
+# "Respond to a Backstage alert" (SpechtLabs/backstage docs/runbooks/).
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: backstage
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: applications
+  name: backstage
+  interval: 1m
+  rules:
+  - uid: bs-no-ready-pod
+    title: Backstage — no ready pod
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-no-ready-pod
+      summary: 'Backstage has had no ready pod for 10m'
+      description: 'kube_deployment_status_replicas_available for deployment backstage has been 0 for 10m: the portal and its API are down, and nothing publishes Cilium or Tailscale policies. A normal deploy (strategy Recreate) is down for 1–3 min. Crash loop, stuck startup probe (migrations, catalog), image pull, or the database. `kubectl -n backstage get pods`, `kubectl -n backstage describe pod -l app.kubernetes.io/name=backstage`.'
+      __dashboardUid__: backstage
+      __panelId__: '2'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max(kube_deployment_status_replicas_available{cluster="specht-labs", namespace="backstage", deployment="backstage"})'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-db-down
+    title: Backstage — database not ready
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-db-down
+      summary: 'backstage-db has no ready instance'
+      description: 'The CloudNativePG Cluster backstage-db had a ready pod in the last day and has none now (not ready, or gone) for 5m. Backstage can''t read or write its catalog, search index or scaffolder state. `kubectl -n backstage get cluster backstage-db` and `kubectl -n backstage get pods -l cnpg.io/cluster=backstage-db`. Compares with the last day, so a cluster gone longer than that drops out of this rule.'
+      __dashboardUid__: backstage
+      __panelId__: '40'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max(max_over_time(kube_pod_status_ready{cluster="specht-labs", namespace="backstage", pod=~"backstage-db-[0-9]+", condition="true"}[1d])) unless max(kube_pod_status_ready{cluster="specht-labs", namespace="backstage", pod=~"backstage-db-[0-9]+", condition="true"} == 1)'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-db-wal-archiving
+    title: Backstage — WAL archiving stalled
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-db-wal-archiving
+      summary: 'backstage-db hasn''t archived a WAL segment for over 30m'
+      description: 'cnpg_pg_stat_archiver_seconds_since_last_archival is {{ printf "%.0f" $values.A.Value }}s: PostgreSQL switches WAL at least every 5 min (archive_timeout) while Backstage writes, so archiving to s3://specht-labs-backstage-db is failing or stuck. Point-in-time recovery stops at the last archived segment, and unarchived WAL piles up on the volume. The barman-cloud sidecar''s logs: `kubectl -n backstage logs backstage-db-1 -c plugin-barman-cloud`.'
+      __dashboardUid__: backstage
+      __panelId__: '43'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max(cnpg_pg_stat_archiver_seconds_since_last_archival{cluster="specht-labs", namespace="backstage"})'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 1800
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-db-backup-failed
+    title: Backstage — database backup failed
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-db-backup-failed
+      summary: 'The last base backup of backstage-db failed'
+      description: 'barman-cloud''s last failed backup is newer than its last good one: the ScheduledBackup backstage-db-daily (03:00 UTC) or a manual Backup failed. Clears with the next successful backup. `kubectl -n backstage get backups.postgresql.cnpg.io --sort-by=.metadata.creationTimestamp`.'
+      __dashboardUid__: backstage
+      __panelId__: '44'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max(barman_cloud_cloudnative_pg_io_last_failed_backup_timestamp{cluster="specht-labs", namespace="backstage"}) - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{cluster="specht-labs", namespace="backstage"})'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-db-backup-stale
+    title: Backstage — no recent database backup
+    condition: B
+    for: 30m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-db-backup-stale
+      summary: 'backstage-db''s newest base backup is {{ printf "%.0f" $values.A.Value }}h old'
+      description: 'The newest backup in s3://specht-labs-backstage-db is older than 28h, so at least one daily backup (03:00 UTC, ScheduledBackup backstage-db-daily) didn''t happen or didn''t finish. Restores need a base backup plus WAL from it on. `kubectl -n backstage get scheduledbackups,backups.postgresql.cnpg.io`.'
+      __dashboardUid__: backstage
+      __panelId__: '44'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: '(time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{cluster="specht-labs", namespace="backstage"})) / 3600'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 28
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-catalog-errors
+    title: Backstage — catalog processing errors
+    condition: B
+    for: 30m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-catalog-errors
+      summary: '{{ humanizePercentage $values.A.Value }} of catalog processing runs end in errors'
+      description: 'More than 10% of entity processing runs have ended in errors or failed for 30m (normally one or two broken entities, well under 1%). Many entities at once means a shared cause: GitHub App credentials or rate limit, a broken catalog-info.yaml that many entities come from, a processor bug after an upgrade. The catalog keeps serving the last good version of each entity. /catalog-unprocessed-entities in Backstage lists the entities and their errors.'
+      __dashboardUid__: backstage
+      __panelId__: '21'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'sum(rate(catalog_processed_entities_count_total{cluster="specht-labs", namespace="backstage", result=~"errors|failed"}[30m])) / clamp_min(sum(rate(catalog_processed_entities_count_total{cluster="specht-labs", namespace="backstage"}[30m])), 0.001)'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-task-failing
+    title: Backstage — scheduled task failing
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-task-failing
+      summary: 'Backstage task {{ $labels.taskId }} failed {{ printf "%.0f" $values.A.Value }} times in 3h'
+      description: 'The scheduled task {{ $labels.taskId }} failed at least twice and in at least half its runs over the last 3h. cilium-publish / tailscale-publish: their policies aren''t being compiled (the catalog read failed), so no PRs. A catalog provider or fact retriever: that source isn''t refreshed. Its error is in the logs: `{namespace="backstage"} | json | task="{{ $labels.taskId }}"` in Loki (spechtlabs).'
+      __dashboardUid__: backstage
+      __panelId__: '31'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 10800
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: '(sum by (taskId) (increase(backend_tasks_task_runs_count_total{cluster="specht-labs", namespace="backstage", result="failed"}[3h])) > 1.5) and (sum by (taskId) (increase(backend_tasks_task_runs_count_total{cluster="specht-labs", namespace="backstage", result="failed"}[3h])) / clamp_min(sum by (taskId) (increase(backend_tasks_task_runs_count_total{cluster="specht-labs", namespace="backstage", result=~"completed|failed"}[3h])), 1) >= 0.5)'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 10800
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-policy-publish-failing
+    title: Backstage — policy publishing failing
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-policy-publish-failing
+      summary: 'Backstage''s {{ $labels.plugin }} plugin failed to publish a policy {{ printf "%.0f" $values.A.Value }} times in 3h'
+      description: 'cilium-publish / tailscale-publish ran but couldn''t open or update the pull request for at least one policy, twice or more in 3h (the task itself still completes, so bs-task-failing doesn''t see this). Policy changes from the catalog aren''t reaching SpechtLabs/k8s-deployment or SpechtLabs/homelab. Usually the GitHub App: its permissions, an expired key, or a branch protection change. The error is in the log line.'
+      __dashboardUid__: backstage
+      __panelId__: '32'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 10800
+        to: 0
+      datasourceUid: loki-spechtlabs
+      model:
+        datasource:
+          type: loki
+          uid: loki-spechtlabs
+        editorMode: code
+        expr: 'sum by (plugin) (count_over_time({cluster="specht-labs", namespace="backstage", container="backstage-backend"} |~ "(cilium|tailscale): publishing .* failed" | json | level="error" [3h]))'
+        queryType: instant
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 10800
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-route-missing
+    title: Backstage — gone from the gateway
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-route-missing
+      summary: 'The tailnet gateway no longer has a route to Backstage'
+      description: 'Envoy on the tailnet Gateway had a cluster for httproute/backstage/backstage/rule/0 in the last day and doesn''t now: the HTTPRoute was deleted, renamed, or no longer accepted by the Gateway (listener backstage, its certificate backstage-tls). Users get 404 or a TLS error, and the SLOs go blind (no requests). `kubectl -n backstage get httproute backstage -o yaml` (status.parents).'
+      __dashboardUid__: backstage
+      __panelId__: '10'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max(max_over_time(envoy_cluster_membership_total{cluster="specht-labs", envoy_cluster_name="httproute/backstage/backstage/rule/0"}[1d])) unless max(envoy_cluster_membership_total{cluster="specht-labs", envoy_cluster_name="httproute/backstage/backstage/rule/0"})'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-metrics-absent
+    title: Backstage — metrics missing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-metrics-absent
+      summary: 'Alloy can''t scrape {{ $labels.job }} in namespace backstage'
+      description: '{{ $labels.job }} was scraped in the last day and hasn''t been for 15m. job backstage is the backend''s OpenTelemetry endpoint (:9464), backstage/backstage-db CNPG''s exporter (:9187). Every Backstage rule on those metrics treats NoData as OK, so they''re blind meanwhile. Pod down (then bs-no-ready-pod / bs-db-down fire too), instrumentation.js not loaded, or a Cilium policy dropping Alloy (specht-labs.de/cilium-metrics-ports in the catalog). Fires for a day if a scrape is removed on purpose.'
+      __dashboardUid__: backstage
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max by (job) (max_over_time(up{cluster="specht-labs", namespace="backstage"}[1d])) unless on (job) max by (job) (up{cluster="specht-labs", namespace="backstage"} == 1)'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: bs-memory-near-limit
+    title: Backstage — memory near limit
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: backstage
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#bs-memory-near-limit
+      summary: '{{ $labels.pod }} ({{ $labels.container }}) is at {{ humanizePercentage $values.A.Value }} of its memory limit'
+      description: 'The container''s working set has been above 90% of its memory limit for 15m (normally about 30% for the backend). The kernel OOM-kills it at 100%, then pf-pod-restarting follows. Backend: TechDocs builds (mkdocs runs in the container) or a leak; the V8 heap itself is capped at 768Mi (NODE_OPTIONS). Postgres: shared_buffers plus connections. Raise the limit in apps/backstage (helm-values.yaml, postgres-cluster.yaml) or find what grew.'
+      __dashboardUid__: backstage
+      __panelId__: '51'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: 'max by (pod, container) (container_memory_working_set_bytes{cluster="specht-labs", namespace="backstage", container=~"backstage-backend|postgres"} / on (pod, container) group_left kube_pod_container_resource_limits{cluster="specht-labs", namespace="backstage", resource="memory"})'
+        instant: true
+        range: false
+        intervalMs: 1000
+        maxDataPoints: 43200
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.9
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B

@@ -33,6 +33,8 @@ signal is an SLO vs. a health target and why.
 | `bogen-web-latency.yaml` | Bogen Web: upstream answers < 1s | 98% / 28d |
 | `tunnel-hornberg-availability.yaml` | Tunnel Hornberg: non-5xx at the gateway | 99.5% / 28d |
 | `tunnel-hornberg-latency.yaml` | Tunnel Hornberg: upstream answers < 2.5s | 98% / 28d |
+| `backstage-availability.yaml` | Backstage: non-5xx at the gateway | 99% / 28d |
+| `backstage-latency.yaml` | Backstage: upstream answers < 1s | 98% / 28d |
 | `gibson-availability.yaml` | Gibson SSH: TCP connects forwarded (TCPRoute) | 99.5% / 28d |
 | `mimir-ingest-availability.yaml` | Mimir pushes accepted (2xx at the distributor) | 99.9% / 28d |
 | `loki-ingest-availability.yaml` | Loki pushes accepted | 99.9% / 28d |

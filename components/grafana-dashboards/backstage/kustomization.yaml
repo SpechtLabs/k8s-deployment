@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# The Backstage dashboard, consumed by the grafana-operator GrafanaDashboard
+# configMapRef on specht-labs
+# (apps/grafana-operator/cluster/specht-labs/grafanadashboards-backstage.yaml).
+#
+# Written for this repo: requests at the tailnet gateway (the SLIs of the
+# Backstage SLOs) and in the pod (Beyla), the backend's OpenTelemetry metrics
+# (catalog, scheduled tasks, Node.js runtime; SpechtLabs/backstage
+# packages/backend/src/instrumentation.js), backstage-db through CNPG's
+# exporter, pods, and the backend's logs (Loki spechtlabs). Its ${datasource}
+# variable defaults to Mimir (spechtlabs) / uid mimir-spechtlabs. Panel ids
+# are referenced by grafanaalertrules-backstage.yaml (__panelId__): keep them.
+configMapGenerator:
+  - name: backstage-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - backstage.json

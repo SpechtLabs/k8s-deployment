@@ -1,0 +1,19 @@
+# Backstage dashboard delivered to Grafana Cloud. JSON lives once in
+# components/grafana-dashboards/backstage/ and is delivered here via
+# configMapRef (ConfigMap generated there). instanceSelector binds it to the
+# external Grafana Cloud instance defined in grafana.yaml; folderRef puts it in
+# "Applications" next to the Backstage alert rules
+# (grafanaalertrules-backstage.yaml). Its ${datasource} variable defaults to
+# Mimir (spechtlabs) / uid mimir-spechtlabs.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: backstage
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: applications
+  configMapRef:
+    name: backstage-dashboard
+    key: backstage.json

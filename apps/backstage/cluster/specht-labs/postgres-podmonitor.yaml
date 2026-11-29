@@ -1,0 +1,36 @@
+# Scrape backstage-db's metrics exporter (CNPG's instance manager, :9187,
+# port "metrics") into the spechtlabs Mimir tenant, through grafana-k8s-
+# monitoring's prometheusOperatorObjects. A standalone PodMonitor rather than
+# the Cluster's spec.monitoring.enablePodMonitor, which CNPG deprecated.
+#
+# Only what the Backstage dashboard and alert rules read is kept: the default
+# queries alone export ~480 series per instance, 284 of them pg_settings. The
+# plugin-barman-cloud sidecar's backup metrics (barman_cloud_cloudnative_pg_io_*)
+# arrive through the same endpoint.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: backstage-db
+  labels:
+    cnpg.io/cluster: backstage-db
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: backstage-db
+      cnpg.io/podRole: instance
+  podMetricsEndpoints:
+    - port: metrics
+      metricRelabelings:
+        - sourceLabels: [__name__]
+          action: keep
+          regex: >-
+            cnpg_collector_(up|postgres_version|fencing_on|last_collection_error|manual_switchover_required|pg_wal|pg_wal_archive_status|wal_bytes)|cnpg_backends_(total|waiting_total|max_tx_duration_seconds)|cnpg_pg_database_(size_bytes|xid_age)|cnpg_pg_postmaster_start_time|cnpg_pg_replication_(in_recovery|lag)|cnpg_pg_stat_archiver_(archived_count|failed_count|seconds_since_last_archival|last_archived_time|last_failed_time)|cnpg_pg_stat_database_(xact_commit|xact_rollback|deadlocks|blks_hit|blks_read)|barman_cloud_cloudnative_pg_io_(first_recoverability_point|last_available_backup_timestamp|last_failed_backup_timestamp)
+        # cnpg_collector_up carries the CNPG cluster's name as `cluster`, and
+        # Alloy's cluster="specht-labs" (an external label) never overwrites
+        # a label a series already has. Keep it as cnpg_cluster instead.
+        - sourceLabels: [cluster]
+          regex: (.+)
+          targetLabel: cnpg_cluster
+          action: replace
+        - regex: cluster
+          action: labeldrop

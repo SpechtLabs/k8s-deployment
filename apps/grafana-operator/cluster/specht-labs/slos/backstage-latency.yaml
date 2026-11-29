@@ -1,0 +1,60 @@
+# SLO backstagelatency: Backstage — Latency. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+apiVersion: slo.ext.grafana.app/v1alpha1
+kind: SLO
+metadata:
+  name: backstagelatency
+spec:
+  name: Backstage — Latency
+  description: >-
+    Share of requests to Backstage that the tailnet Envoy Gateway got an upstream response for within 1s,
+    per envoy_cluster_upstream_rq_time (ms) on route httproute/backstage/backstage/rule/0. Covers the
+    portal's static assets and its /api/* calls (catalog, search, TechDocs). Baseline (7 days to
+    2026-11-29): 99.49% < 1s, 99.74% < 2.5s, nothing over 10s; the slow ones are TechDocs builds and
+    search. 98% < 1s spends about a quarter of the budget in normal operation.
+  destinationDatasource:
+    uid: mimir-spechtlabs
+  query:
+    type: ratio
+    ratio:
+      successMetric:
+        prometheusMetric: >-
+          envoy_cluster_upstream_rq_time_bucket{envoy_cluster_name="httproute/backstage/backstage/rule/0",
+          le="1000.0"}
+      totalMetric:
+        prometheusMetric: >-
+          envoy_cluster_upstream_rq_time_count{envoy_cluster_name="httproute/backstage/backstage/rule/0"}
+      groupByLabels: []
+  objectives:
+  - value: 0.98
+    window: 28d
+  labels:
+  - key: service_name
+    value: backstage
+  - key: team_name
+    value: specht-labs
+  - key: tier
+    value: app
+  - key: sli
+    value: latency
+  alerting:
+    labels:
+    - key: service
+      value: backstage
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: summary
+        value: Backstage responses are slower than 1s for many requests.
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#slo-backstagelatency
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: summary
+        value: Backstage is getting slower than 1s over hours.
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/backstage/runbooks/respond-to-a-backstage-alert/#slo-backstagelatency
