@@ -1,0 +1,69 @@
+# SLO ciliumdatapath: Cilium — Datapath delivery. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+apiVersion: slo.ext.grafana.app/v1alpha1
+kind: SLO
+metadata:
+  name: ciliumdatapath
+spec:
+  name: Cilium — Datapath delivery
+  description: >-
+    Share of packets the Cilium datapath on the specht-labs nodes forwarded rather than dropped for a reason
+    that is Cilium's fault: cilium_forward_count_total / (forwarded + cilium_drop_count_total), summed over
+    all agents and both directions. Agent counters, not Hubble: they come from the BPF metrics map, count
+    every packet on both sides of the ratio, and lose nothing when Hubble's ring buffer overflows, whereas
+    hubble_flows_processed_total mixes units (several Trace events per forwarded connection, aggregated by
+    monitorAggregation, but one Drop event per dropped packet). Drops left out because they're intended or
+    not a delivery failure: "Policy denied" and "Policy denied by denylist" (the default-deny policy from
+    Backstage, apps/cilium-network-policies, once it enforces), "Unsupported L3 protocol" and "Unsupported
+    L2 protocol" (IPv6 and non-IP frames on an IPv4-only cluster, thousands a day), "Stale or unroutable IP"
+    (packets still in flight to a pod that was just deleted, so it tracks rollouts), "Is a ClusterIP"
+    (traffic to a ClusterIP on a port the Service doesn't have) and "Service backend not found" (a Service
+    with no ready pods: that app's availability, which its own SLO measures). Every other reason counts as
+    bad, so a new one shows up here first. A packet can be counted as forwarded twice (egress at the sending
+    pod, ingress at the receiving one) but dropped only once, so the SLI understates the drop share by up to
+    about 2x. Baseline not measured yet (metrics enabled 2026-11-29): revisit the exclusions and the
+    objective after 28 days, and tighten to 99.95% if the measured drop share allows.
+  destinationDatasource:
+    uid: mimir-spechtlabs
+  query:
+    type: freeform
+    freeform:
+      query: |-
+        sum(rate(cilium_forward_count_total[$__rate_interval]))
+        / (
+          sum(rate(cilium_forward_count_total[$__rate_interval]))
+          + (sum(rate(cilium_drop_count_total{reason!~"Policy denied|Policy denied by denylist|Unsupported L3 protocol|Unsupported L2 protocol|Stale or unroutable IP|Is a ClusterIP|Service backend not found"}[$__rate_interval])) or vector(0))
+        )
+  objectives:
+  - value: 0.999
+    window: 28d
+  labels:
+  - key: service_name
+    value: cilium
+  - key: team_name
+    value: specht-labs
+  - key: tier
+    value: platform
+  - key: sli
+    value: availability
+  alerting:
+    labels:
+    - key: service
+      value: cilium
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath
+      - key: summary
+        value: 'Cilium is dropping packets fast for reasons other than policy: pod traffic is failing now.'
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath
+      - key: summary
+        value: Cilium is dropping a share of packets for reasons other than policy over hours.

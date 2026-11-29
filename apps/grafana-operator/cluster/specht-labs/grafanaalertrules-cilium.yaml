@@ -1,0 +1,1244 @@
+# specht-labs CILIUM HEALTH TARGETS: the stateful half of Cilium monitoring, the
+# part no SLO can see (an SLO is a ratio of events; a dead agent, a full BPF map
+# or a partitioned node produces none). Two groups, both Grafana-managed rules
+# on the spechtlabs Mimir tenant over PDC, in Kubernetes Platform:
+#   specht-labs-cilium         agents, operator, relay, node-to-node health,
+#                              policy engine, BPF maps, drops, the DNS proxy
+#   specht-labs-cilium-policy  the default-deny rollout (docs/network-policies.md):
+#                              AUDIT verdicts in audit mode, rising policy
+#                              drops per workload pair once it is enforced
+# Sources: kube-state-metrics (every query on it checked against
+# mimir-spechtlabs on 2026-11-29, none firing), and Cilium's own metrics: the
+# agent :9962 (cilium_*) and Hubble :9965 (hubble_*), scraped by Alloy through
+# the chart's ServiceMonitors, whose relabeling adds `node`. The Cilium names
+# and label values are from Cilium 1.20.5 (source, the vendored dashboards, a
+# live agent's `cilium-dbg metrics list`); they weren't in Mimir yet when this
+# was written. So every rule on them has noDataState OK and stays quiet until
+# they arrive, and "metrics stopped" only fires for series seen in the last day.
+# hubble_policy_verdicts_total and hubble_dns_* only appear once policies select
+# pods and the DNS proxy runs (the default deny), so those rules wait for that.
+# The agent on node N, for the commands in the descriptions (`ds/cilium` picks
+# an arbitrary agent, and `hubble observe` in it only sees its own node):
+#   kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName=N -o name
+# Not here, on purpose: crash-looping pods in general and NotReady nodes
+# (grafanaalertrules-platform.yaml), identity count (no baseline; what it
+# breaks is the policy map, which is alerted on). Severity critical (pages via
+# Grafana IRM) only for a broken cluster network: a third of the agents down,
+# or 3+ agents failing to reach more peers than there are NotReady nodes.
+# Routing: grafananotificationpolicy.yaml.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: specht-labs-cilium
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  name: specht-labs-cilium
+  interval: 1m
+  rules:
+  - uid: cil-metrics-stopped
+    title: Cilium — metrics stopped
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-metrics-stopped
+      summary: 'Cilium {{ $labels.metrics }} metrics from {{ $labels.node }} stopped arriving'
+      description: 'The Cilium {{ $labels.metrics }} metrics of node {{ $labels.node }} (agent :9962, Hubble :9965) were in mimir-spechtlabs in the last day and haven''t been for 15m, and the node still exists. Every Cilium rule here treats NoData as OK, so they are blind for that node meanwhile. Check the agent pod on the node is Running, the ServiceMonitors (`kubectl -n kube-system get servicemonitor cilium-agent hubble`) and Alloy (monitoring ns). Only metrics seen in the last day count: silent before the metrics are first deployed, and fires for a day if they are turned off on purpose.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Per node, and only nodes that still exist: a replaced node's series stay in
+          # the 1d window. Silent until the metrics have arrived once.
+          (
+            label_replace(
+              count by (node) (last_over_time(cilium_version{cluster="specht-labs"}[1d]))
+                unless on (node) count by (node) (cilium_version{cluster="specht-labs"}),
+              "metrics", "agent", "", "")
+            or
+            label_replace(
+              count by (node) (last_over_time(hubble_flows_processed_total{cluster="specht-labs"}[1d]))
+                unless on (node) count by (node) (hubble_flows_processed_total{cluster="specht-labs"}),
+              "metrics", "hubble", "", "")
+          )
+          and on (node) kube_node_info{cluster="specht-labs"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-agents-not-ready
+    title: Cilium — agent not ready on every node
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agents-not-ready
+      summary: '{{ printf "%.0f" $values.A.Value }} {{ $labels.daemonset }} pod(s) not ready'
+      description: 'DaemonSet kube-system/{{ $labels.daemonset }} has had fewer ready pods than nodes for 10m (kube-state-metrics). A node without a ready cilium agent starts no new pods (no CNI) and stops getting policy, service and identity updates; without cilium-envoy, L7 policy and visibility fail on that node. A rollout takes 2 at a time, for under a minute each. `kubectl -n kube-system get pods -l k8s-app={{ $labels.daemonset }} -o wide`, then that pod''s events and `kubectl -n kube-system logs <pod> --previous`: CrashLoopBackOff, OOMKilled at the memory limit (apps/cilium/base/helm-values.yaml), or a NotReady node (see Node NotReady).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max by (daemonset) (kube_daemonset_status_desired_number_scheduled{cluster="specht-labs", namespace="kube-system", daemonset=~"cilium|cilium-envoy"})
+          - max by (daemonset) (kube_daemonset_status_number_ready{cluster="specht-labs", namespace="kube-system", daemonset=~"cilium|cilium-envoy"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-agents-down
+    title: Cilium — many agents down
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agents-down
+      summary: '{{ printf "%.0f" $values.A.Value }} of the cilium agents are not ready'
+      description: 'At least 3 of the 9 nodes have had no ready cilium agent for 5m: more than the rollout''s maxUnavailable of 2, so not an upgrade. Pods there can''t start, and policy, service and identity changes don''t reach them: the cluster network is breaking. Three nodes is also a whole Hetzner location (fsn/hel/nbg), so check `kubectl get nodes -o wide` first; then `kubectl -n kube-system get pods -l k8s-app=cilium -o wide` and the agents'' logs. `kubectl -n kube-system exec ds/cilium -c cilium-agent -- cilium-dbg status` in a ready agent shows the cluster view.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max(kube_daemonset_status_desired_number_scheduled{cluster="specht-labs", namespace="kube-system", daemonset="cilium"})
+          - max(kube_daemonset_status_number_ready{cluster="specht-labs", namespace="kube-system", daemonset="cilium"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 2
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-agent-restarted
+    title: Cilium — agent restarted
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-agent-restarted
+      summary: '{{ $labels.pod }} ({{ $labels.container }}) restarted, last: {{ or $labels.reason "unknown" }}'
+      description: 'A {{ $labels.container }} container restarted in the last hour (none in the 7 days to 2026-11-29; a rollout replaces pods and doesn''t count). While the agent restarts, its node''s endpoints are restored and the DNS proxy restarts, so toFQDNs connections can stall. OOMKilled: the memory limit in apps/cilium/base/helm-values.yaml is too small for the policy and FQDN state. Otherwise `kubectl -n kube-system logs {{ $labels.pod }} -c {{ $labels.container }} --previous`. cilium-operator is left out: it exits whenever it loses its leader lease (6 restarts by 2026-11-29); Pod restarting repeatedly covers it.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Agent and envoy only: cilium-operator restarts when it loses its leader lease.
+          (
+            (
+              sum by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="specht-labs", namespace="kube-system", container=~"cilium-agent|cilium-envoy"}[1h]))
+              * on (uid, container) group_left (reason)
+              max by (uid, container, reason) (kube_pod_container_status_last_terminated_reason{cluster="specht-labs", namespace="kube-system"} == 1)
+            )
+            or
+            (
+              sum by (namespace, pod, uid, container) (increase(kube_pod_container_status_restarts_total{cluster="specht-labs", namespace="kube-system", container=~"cilium-agent|cilium-envoy"}[1h]))
+              unless on (uid, container)
+              kube_pod_container_status_last_terminated_reason{cluster="specht-labs", namespace="kube-system"} == 1
+            )
+          )
+          and on (uid, container) kube_pod_container_info{cluster="specht-labs", namespace="kube-system"}
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.5
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-operator-down
+    title: Cilium — operator down
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-operator-down
+      summary: 'No cilium-operator replica is available'
+      description: 'Deployment kube-system/cilium-operator has had no available replica for 5m (2 normally). Traffic keeps flowing, but CiliumIdentity and CiliumEndpoint garbage collection, policy status and node bookkeeping stop, and stale identities pile up in the policy maps. `kubectl -n kube-system get pods -l io.cilium/app=operator -o wide`, `kubectl -n kube-system logs deploy/cilium-operator`.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max(kube_deployment_status_replicas_available{cluster="specht-labs", namespace="kube-system", deployment="cilium-operator"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-relay-down
+    title: Cilium — hubble-relay down
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-relay-down
+      summary: 'hubble-relay is unavailable'
+      description: 'Deployment kube-system/hubble-relay has had no available replica for 15m. Hubble UI and cluster-wide flow queries don''t work, which is what the audit-mode review needs. The Hubble metrics (and the policy alerts here) come from each agent and keep working. `kubectl -n kube-system logs deploy/hubble-relay`: usually it can''t reach the agents'' Hubble peer service (:4244, TLS).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max(kube_deployment_status_replicas_available{cluster="specht-labs", namespace="kube-system", deployment="hubble-relay"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: lt
+            params:
+            - 1
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-nodes-unreachable
+    title: Cilium — peers unreachable
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-nodes-unreachable
+      summary: 'Cilium on {{ $labels.node }} can''t reach {{ printf "%.0f" $values.A.Value }} {{ $labels.target }}'
+      description: 'The cilium-health probes from {{ $labels.node }} have failed to more peers than there are NotReady nodes for 10m (a node that is down is Node NotReady''s alert, not this). nodes: the peer''s node IP, over the host network (Hetzner network, firewall). health endpoints: the peer''s health endpoint on the pod network (routing between nodes). Pods on {{ $labels.node }} can''t reach some pods elsewhere. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-health status --probe` lists the peers and which probe fails; `cilium-dbg status --verbose` in the same agent.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # More unreachable peers than NotReady nodes: a dead node is pf-node-not-ready.
+          label_replace(
+            max by (node) (cilium_unreachable_nodes{cluster="specht-labs"})
+              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1)),
+            "target", "nodes", "", "")
+          or
+          label_replace(
+            max by (node) (cilium_unreachable_health_endpoints{cluster="specht-labs"})
+              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1)),
+            "target", "health endpoints", "", "")
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-network-partition
+    title: Cilium — agents can't reach their peers
+    condition: B
+    for: 5m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: critical
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-network-partition
+      summary: '{{ printf "%.0f" $values.A.Value }} cilium agents can''t reach their peers'
+      description: 'At least 3 agents have failed their cilium-health probes to more peers than there are NotReady nodes for 5m: traffic between nodes is failing while Kubernetes still sees the nodes as fine. The nodes sit in three Hetzner locations (fsn/hel/nbg): suspect the network between them first. `cilium-health status --probe` in two of the affected agents shows which peers each misses (see Cilium — peers unreachable for the node names); `kubectl get nodes -o wide` for their addresses.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          count(
+            max by (node) (cilium_unreachable_nodes{cluster="specht-labs"})
+              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1))
+            or
+            max by (node) (cilium_unreachable_health_endpoints{cluster="specht-labs"})
+              > scalar(count(kube_node_info{cluster="specht-labs"}) - count(kube_node_status_condition{cluster="specht-labs", condition="Ready", status="true"} == 1))
+          )
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 2
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-controllers-failing
+    title: Cilium — controllers failing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-controllers-failing
+      summary: 'Cilium on {{ $labels.node }} has {{ printf "%.0f" $values.A.Value }} failing controller(s)'
+      description: 'Agent controllers (the reconcile loops: endpoint and identity sync, ipcache, CRD writes) have kept failing on {{ $labels.node }} for 15m, so that agent''s view of the cluster is going stale. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg status --all-controllers` names them and their last error; it usually points at the API server or a CRD the agent can''t write.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max by (node) (cilium_controllers_failing{cluster="specht-labs"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-endpoint-regen-failing
+    title: Cilium — endpoint regeneration failing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-endpoint-regen-failing
+      summary: 'Endpoint regeneration keeps failing on {{ $labels.node }}'
+      description: 'Endpoints on {{ $labels.node }} have failed to regenerate (compute their policy and load their BPF programs and maps) in every 15m window for 15m. A failed endpoint keeps its old policy: a new allow rule doesn''t take effect there, and new pods may get no traffic. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg endpoint list` (state not-ready or regenerating), then `cilium-dbg endpoint get <id>` for the error. A full policy map (BPF policy map almost full) is the usual cause once the default deny is in.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          sum by (node) (increase(cilium_endpoint_regenerations_total{cluster="specht-labs", outcome="fail"}[15m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-endpoints-not-ready
+    title: Cilium — endpoints stuck not ready
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-endpoints-not-ready
+      summary: '{{ printf "%.0f" $values.A.Value }} endpoint(s) on {{ $labels.node }} stuck in {{ $labels.endpoint_state }}'
+      description: 'Endpoints (pods) on {{ $labels.node }} have been in state {{ $labels.endpoint_state }} for 15m; regeneration normally takes seconds. waiting-for-identity: the agent can''t get a security identity (API server, CiliumIdentity CRD). waiting-to-regenerate, regenerating: regeneration is queued behind a slow or failing one (see endpoint regeneration failing). restoring: the agent restarted and can''t restore it. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg endpoint list`.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          sum by (node, endpoint_state) (cilium_endpoint_state{cluster="specht-labs", endpoint_state!~"ready|disconnecting|disconnected"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-policy-import-failed
+    title: Cilium — policy change rejected
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-import-failed
+      summary: 'Cilium rejected a network policy {{ $labels.operation }} from {{ $labels.source }}'
+      description: 'Agents failed to apply a policy {{ $labels.operation }} from {{ $labels.source }} in the last 30m ({{ printf "%.0f" $values.A.Value }} failures summed over all agents). The change doesn''t take effect: under the default deny, a rejected allow policy means that traffic stays dropped. Usually a rule the CRD schema accepts but Cilium can''t use (selector, port range, FQDN pattern). `kubectl -n kube-system logs ds/cilium -c cilium-agent --since 1h | grep -i policy` and `kubectl get ccnp,cnp -A`. For the Backstage-rendered ones (apps/cilium-network-policies), fix the catalog or the renderer, not the file.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          sum by (source, operation) (increase(cilium_policy_change_total{cluster="specht-labs", outcome="fail"}[30m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 1800
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-policy-map-pressure
+    title: Cilium — BPF policy map almost full
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-map-pressure
+      summary: 'Policy map {{ $labels.map_name }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full'
+      description: 'A per-endpoint BPF policy map on {{ $labels.node }} has been over 80% full for 15m (16384 entries by default, bpf.policyMapMax). It holds one entry per identity and port the endpoint''s policy allows, so broad toFQDNs/toCIDR rules and identity churn fill it. When it is full the endpoint can''t regenerate and newly allowed peers stay dropped. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg bpf policy get --all` shows what fills it (the number at the end of the map name is the endpoint id). Narrow the policy, or raise bpf.policyMapMax in apps/cilium/base/helm-values.yaml. Reported only above 10% (policyMapPressureMetricsThreshold).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max by (node, map_name) (cilium_bpf_map_pressure{cluster="specht-labs", map_name=~".*policy.*"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.8
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-bpf-map-pressure
+    title: Cilium — BPF map almost full
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-bpf-map-pressure
+      summary: 'BPF map {{ $labels.map_name }} on {{ $labels.node }} is {{ humanizePercentage $values.A.Value }} full'
+      description: 'BPF map {{ $labels.map_name }} on {{ $labels.node }} has been over 90% full for 15m. ct*: connection tracking; when full, new connections are dropped (drop reason CT: Map insertion failed): raise bpf.ctTcpMax/bpf.ctAnyMax or bpf.mapDynamicSizeRatio. lb*: service maps (bpf.lbMapMax). ipcache: one entry per IP the agent knows. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- cilium-dbg map list` shows each map''s size and entries.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          max by (node, map_name) (cilium_bpf_map_pressure{cluster="specht-labs", map_name!~".*policy.*"})
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.9
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-drops-non-policy
+    title: Cilium — packets dropped (not policy)
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-drops-non-policy
+      summary: 'Cilium on {{ $labels.node }} drops {{ printf "%.1f" $values.A.Value }} packets/s: {{ $labels.reason }}'
+      description: 'The datapath on {{ $labels.node }} has dropped over 0.5 packets/s for 15m for a reason other than policy. Left out as background on this cluster: Stale or unroutable IP (pod churn), Unsupported L3 protocol (IPv6 on an IPv4 cluster), and IGMP/Multicast handled and Punt to proxy, which aren''t drops; policy drops are the specht-labs-cilium-policy rules. CT: Map insertion failed: see BPF map almost full. Service backend not found: a Service without ready endpoints. FIB lookup failed, No tunnel/encapsulation endpoint: routing between nodes. `kubectl -n kube-system exec $(kubectl -n kube-system get pod -l k8s-app=cilium --field-selector spec.nodeName={{ $labels.node }} -o name) -c cilium-agent -- hubble observe --verdict DROPPED --last 200` shows the flows and their namespaces (hubble_drop_total has them per namespace pair too).'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Excluded: policy (the policy group), the background reasons seen on
+          # 2026-11-29 (Stale or unroutable IP, Unsupported L3 protocol: IPv6), and
+          # reasons that aren't drops (IGMP/Multicast handled, Punt to proxy).
+          sum by (node, reason) (rate(cilium_drop_count_total{cluster="specht-labs", reason!~"Policy denied|Policy denied by denylist|Authentication required|Stale or unroutable IP|Unsupported L3 protocol|IGMP handled|IGMP subscribed|Multicast handled|Punt to proxy"}[10m]))
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.5
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-dns-proxy-errors
+    title: Cilium — DNS proxy failing
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-dns-proxy-errors
+      summary: 'DNS proxy on {{ $labels.node }}: {{ humanizePercentage $values.A.Value }} of queries time out or fail'
+      description: 'The agent''s DNS proxy on {{ $labels.node }} has had no answer from upstream (timeout) or failed itself (proxyErr) for over 5% of queries for 10m. Once the default deny is in, every pod outside kube-system resolves through it and toFQDNs learns its IPs from it: pods there see DNS timeouts, and connections to FQDN-allowed destinations fail. Timeouts: CoreDNS slow or unreachable from that node (`kubectl -n kube-system get pods -l k8s-app=kube-dns -o wide`). proxyErr: `kubectl -n kube-system logs <agent on {{ $labels.node }}> -c cilium-agent | grep -i dnsproxy`. Quiet until a DNS rule redirects queries to the proxy.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Only with at least 0.05 queries/s on the node, so a single lost query on an
+          # idle node doesn't count.
+          (
+            sum by (node) (rate(cilium_proxy_upstream_reply_seconds_count{cluster="specht-labs", protocol_l7="dns", scope="totalTime", error=~"timeout|proxyErr"}[10m]))
+            /
+            sum by (node) (rate(cilium_proxy_upstream_reply_seconds_count{cluster="specht-labs", protocol_l7="dns", scope="totalTime"}[10m]))
+          )
+          and on (node)
+          (sum by (node) (rate(cilium_proxy_upstream_reply_seconds_count{cluster="specht-labs", protocol_l7="dns", scope="totalTime"}[10m])) > 0.05)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.05
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-dns-servfail
+    title: Cilium — DNS answers failing
+    condition: B
+    for: 15m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-dns-servfail
+      summary: '{{ humanizePercentage $values.A.Value }} of DNS answers are SERVFAIL'
+      description: 'Over 5% of the DNS responses Hubble saw at the DNS proxy, cluster-wide, have been SERVFAIL (rcode Server Failure) for 15m. Usually CoreDNS can''t reach its upstream for external names: toFQDNs names then resolve to nothing and those connections fail. `kubectl -n kube-system logs deploy/coredns`; `kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --protocol dns --last 200` shows which names (that node only). hubble_dns_* count only what the DNS proxy sees, so this is quiet until the default deny''s DNS rule is deployed; the `source` label is the answering server''s namespace, so it can''t say which client.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          (
+            sum(rate(hubble_dns_responses_total{cluster="specht-labs", rcode="Server Failure"}[10m]))
+            /
+            sum(rate(hubble_dns_responses_total{cluster="specht-labs"}[10m]))
+          )
+          and on ()
+          (sum(rate(hubble_dns_responses_total{cluster="specht-labs"}[10m])) > 0.05)
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.05
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaAlertRuleGroup
+metadata:
+  name: specht-labs-cilium-policy
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  name: specht-labs-cilium-policy
+  interval: 1m
+  rules:
+  - uid: cil-policy-audit
+    title: Network policy — default deny would drop traffic
+    condition: B
+    for: 0s
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: network-policy
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-audit
+      summary: 'Default deny would drop {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
+      description: 'Policy audit mode let through {{ printf "%.0f" $values.A.Value }} flow(s) in the last hour that the rendered network policy (apps/cilium-network-policies) doesn''t allow: {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }}, {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog (consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update the policy pull request; don''t edit policies.yaml (docs/network-policies.md). For the port: `hubble observe --verdict AUDIT --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress), or Hubble UI; for reserved:world, hubble_flows_to_world_total by port for that source workload. Resolves an hour after the last such flow.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Flows in the last hour per workload pair. A pair's counter starts at its first
+          # flow, which increase() can't see: series created within the hour count with
+          # their whole value, so a CronJob that runs once still shows up.
+          sum by (source_namespace, source, destination_namespace, destination, direction) (
+            (
+              increase(hubble_policy_verdicts_total{cluster="specht-labs", action="audit"}[1h])
+              and hubble_policy_verdicts_total{cluster="specht-labs", action="audit"} offset 1h
+            )
+            or
+            (
+              last_over_time(hubble_policy_verdicts_total{cluster="specht-labs", action="audit"}[1h])
+              unless hubble_policy_verdicts_total{cluster="specht-labs", action="audit"} offset 1h
+            )
+          )
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 3600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  - uid: cil-policy-denied-rise
+    title: Network policy — denied traffic rising
+    condition: B
+    for: 10m
+    noDataState: OK
+    execErrState: Error
+    labels:
+      severity: warning
+      service: cilium
+      category: network-policy
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-denied-rise
+      summary: 'Policy drops {{ printf "%.2f" $values.A.Value }}/s from {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} to {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
+      description: 'The enforced network policy has dropped over 0.05 packets/s from {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} to {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }}) for 10m, and that is new: nothing was dropped for this pair in the day before, or it is over 5x the pair''s daily rate. Typically a new workload, port or external name the catalog doesn''t have yet, or a policy update that lost an allow. Fix it in the catalog (docs/network-policies.md). `hubble observe --type policy-verdict --verdict DROPPED --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress) shows the port. Steady background drops (scanners, a client that never had access) don''t fire this. Warning, not critical: it breaks one relation, not the cluster.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: mimir-spechtlabs
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-spechtlabs
+        editorMode: code
+        expr: |-
+          # Above 0.05/s and either new for the pair (no drops in the day before) or 5x
+          # its daily rate.
+          (
+            sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="specht-labs", action="dropped"}[10m]))
+              > 0.05
+          )
+          and
+          (
+            sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="specht-labs", action="dropped"}[10m]))
+              > 5 * sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="specht-labs", action="dropped"}[1d] offset 10m))
+            or
+            (
+              sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="specht-labs", action="dropped"}[10m]))
+              unless sum by (source_namespace, source, destination_namespace, destination, direction) (rate(hubble_policy_verdicts_total{cluster="specht-labs", action="dropped"}[1d] offset 10m))
+            )
+          )
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 86400
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.05
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B

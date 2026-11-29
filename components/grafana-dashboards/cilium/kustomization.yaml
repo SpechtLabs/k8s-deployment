@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# Cilium and Hubble dashboards, consumed by the grafana-operator
+# GrafanaDashboard configMapRef on specht-labs
+# (apps/grafana-operator/cluster/specht-labs/grafanadashboards-cilium.yaml).
+#
+# - cilium-network-policy.json: written for this repo. Policy verdicts, drops,
+#   egress to the world, DNS and agent policy health, for the default-deny
+#   rollout (docs/network-policies.md).
+# - cilium-agent-operator.json: the chart's cilium-agent/dashboards/
+#   cilium-dashboard.json, with a health stat row on top and the chart's
+#   cilium-operator/dashboards/cilium-operator-dashboard.json plus operator
+#   and cilium-envoy panels appended.
+# - hubble.json, hubble-network-overview-namespace.json,
+#   hubble-dns-namespace.json: the chart's hubble/dashboards/ files of the
+#   same name (hubble.json is hubble-dashboard.json). The L7 HTTP dashboard is
+#   left out: no L7 visibility.
+#
+# Vendored from apps/cilium/base/charts/cilium-1.20.5/cilium/files/. Changes:
+# DS_PROMETHEUS replaced with a ${datasource} variable (default
+# mimir-spechtlabs), a cluster variable added and every query scoped with
+# cluster="$cluster", fixed uids and titles.
+configMapGenerator:
+  - name: cilium-network-policy-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - cilium-network-policy.json
+  - name: cilium-agent-operator-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - cilium-agent-operator.json
+  - name: cilium-hubble-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - hubble.json
+  - name: cilium-hubble-network-overview-namespace-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - hubble-network-overview-namespace.json
+  - name: cilium-hubble-dns-namespace-dashboard
+    options:
+      disableNameSuffixHash: true
+    files:
+      - hubble-dns-namespace.json

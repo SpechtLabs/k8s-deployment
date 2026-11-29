@@ -18,6 +18,7 @@ resources:
   - ../../../../components/grafana-dashboards/static-pages
   - ../../../../components/grafana-dashboards/home-assistant
   - ../../../../components/grafana-dashboards/ceph
+  - ../../../../components/grafana-dashboards/cilium
   - grafana.yaml
   # Folder hierarchy (Applications / Infrastructure › Providers, Ceph, Kubernetes Platform › Envoy Gateway).
   - grafana-folders.yaml
@@ -27,6 +28,8 @@ resources:
   - grafanadashboards-static-pages.yaml
   - grafanadashboards-home-assistant.yaml
   - grafanadashboards-ceph.yaml
+  # Cilium: the agent and operator, Hubble, and the network policy (Kubernetes Platform).
+  - grafanadashboards-cilium.yaml
   # Every SLO (error budgets, with the SLO plugin's own burn alerts), as
   # GrafanaManifests the operator applies: edit them there, never with gcx.
   - slos
@@ -49,6 +52,9 @@ resources:
   # specht-labs platform health: what the SLOs can't see (telemetry missing, SLO
   # recordings stopped, ingest stalled, restarts, nodes, certs, volumes, ArgoCD).
   - grafanaalertrules-platform.yaml
+  # Cilium: agents, datapath, policy health, and the network policy rollout
+  # (audit verdicts, denied traffic). Runbooks: component:cilium's TechDocs.
+  - grafanaalertrules-cilium.yaml
   # Where alerts go: Grafana IRM (contact point) and the notification policy tree.
   - grafanacontactpoints.yaml
   - grafananotificationpolicy.yaml

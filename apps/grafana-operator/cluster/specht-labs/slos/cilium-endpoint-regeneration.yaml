@@ -1,0 +1,62 @@
+# SLO ciliumepregen: Cilium — Endpoint regeneration. Applied to Grafana Cloud by slo-sync (slo-sync-job.yaml).
+apiVersion: slo.ext.grafana.app/v1alpha1
+kind: SLO
+metadata:
+  name: ciliumepregen
+spec:
+  name: Cilium — Endpoint regeneration
+  description: >-
+    Share of endpoint regenerations that succeeded, from cilium_endpoint_regenerations_total{outcome}
+    summed over all agents. A regeneration recomputes an endpoint's policy and reloads its BPF programs; it
+    runs for every new pod and for every policy or identity change that touches the pod. When it fails, a new
+    pod has no working datapath, or a policy change (rendered by Backstage into
+    apps/cilium-network-policies) doesn't take effect on that pod, which keeps the old allow/deny until a
+    later regeneration succeeds. Regenerations for endpoints already being deleted aren't counted by Cilium;
+    ones cancelled by an agent shutdown count as "fail", so an agent rollout costs a few. Volume is low (pod
+    churn and policy changes, not traffic), so the objective is looser than the traffic SLOs. Baseline not
+    measured yet (metrics enabled 2026-11-29): revisit after 28 days, and split cancellations out by the
+    error label if they turn out to dominate.
+  destinationDatasource:
+    uid: mimir-spechtlabs
+  query:
+    type: ratio
+    ratio:
+      successMetric:
+        prometheusMetric: cilium_endpoint_regenerations_total{outcome="success"}
+      totalMetric:
+        prometheusMetric: cilium_endpoint_regenerations_total
+      groupByLabels: []
+  objectives:
+  - value: 0.99
+    window: 28d
+  labels:
+  - key: service_name
+    value: cilium
+  - key: team_name
+    value: specht-labs
+  - key: tier
+    value: platform
+  - key: sli
+    value: correctness
+  alerting:
+    labels:
+    - key: service
+      value: cilium
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumepregen
+      - key: summary
+        value: 'Cilium endpoint regenerations are failing fast: new pods or policy changes are not taking effect.'
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumepregen
+      - key: summary
+        value: A share of Cilium endpoint regenerations has failed over hours.

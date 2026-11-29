@@ -11,6 +11,9 @@ configMapGenerator:
     files:
       - bogen-web-availability.yaml
       - bogen-web-latency.yaml
+      - cilium-datapath-delivery.yaml
+      - cilium-dns-availability.yaml
+      - cilium-endpoint-regeneration.yaml
       - gibson-availability.yaml
       - homelab-buckle-availability.yaml
       - homelab-ceph-availability.yaml

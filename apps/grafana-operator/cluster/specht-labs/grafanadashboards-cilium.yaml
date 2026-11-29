@@ -1,0 +1,70 @@
+# Cilium and Hubble dashboards. JSON lives once in
+# components/grafana-dashboards/cilium/ and is delivered via configMapRef
+# (ConfigMaps generated there). instanceSelector binds them to the external
+# Grafana Cloud instance defined in grafana.yaml; folderRef puts them in the
+# "Kubernetes Platform" folder. Their ${datasource} variable defaults to
+# Mimir (spechtlabs) / uid mimir-spechtlabs.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-network-policy
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  configMapRef:
+    name: cilium-network-policy-dashboard
+    key: cilium-network-policy.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-agent-operator
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  configMapRef:
+    name: cilium-agent-operator-dashboard
+    key: cilium-agent-operator.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-hubble
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  configMapRef:
+    name: cilium-hubble-dashboard
+    key: hubble.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-hubble-network-overview-namespace
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  configMapRef:
+    name: cilium-hubble-network-overview-namespace-dashboard
+    key: hubble-network-overview-namespace.json
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaDashboard
+metadata:
+  name: cilium-hubble-dns-namespace
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  folderRef: kubernetes-platform
+  configMapRef:
+    name: cilium-hubble-dns-namespace-dashboard
+    key: hubble-dns-namespace.json
