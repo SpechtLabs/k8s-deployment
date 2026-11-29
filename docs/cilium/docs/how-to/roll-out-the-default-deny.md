@@ -2,7 +2,7 @@
 
 Use this to turn the rendered policy from a file into enforcement: first in audit mode, where Cilium only reports what it would drop, then for real. It's also where to come back to for rolling it back.
 
-**Where it stands:** on specht-labs, steps 1 and 2 were done on 2026-11-29 (audit mode on at 14:57 UTC, the policy applied at 15:50 UTC), so the cluster is in step 3; enforcement (step 4) hasn't started. labk3s is untouched ([below](#labk3s)). Plan for at least a week in audit mode: CronJobs, nightly backups and certificate renewals run rarely, and each one that's missing from the catalog only shows up when it runs.
+**Where it stands:** on specht-labs, steps 1 and 2 were done on 2026-11-29 (audit mode on at 14:57 UTC, the policy applied at 15:45 UTC), so the cluster is in step 3; enforcement (step 4) hasn't started. labk3s is untouched ([below](#labk3s)). Plan for at least a week in audit mode: CronJobs, nightly backups and certificate renewals run rarely, and each one that's missing from the catalog only shows up when it runs.
 
 Make sure first:
 
