@@ -221,9 +221,12 @@ metadata-cache:  # bucket listings and block metadata
 # Self-monitoring: ServiceMonitors for every component and cache, picked up by
 # Alloy (prometheusOperatorObjects) like Tempo's. Before 2026-11-29 Mimir had no
 # metrics of its own, so the read path could only be judged from the outside.
+# clusterLabel: the chart otherwise sets cluster to its release name (mimir),
+# which breaks the mixin dashboards' joins with cAdvisor and kube-state-metrics.
 metaMonitoring:
   serviceMonitor:
     enabled: true
+    clusterLabel: specht-labs
 
 # Chart-rendered Helm test Job (runs once via GitOps). Bound it like everything
 # else: cpu+mem request, mem limit, no cpu limit.

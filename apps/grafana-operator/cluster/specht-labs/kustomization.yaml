@@ -20,8 +20,9 @@ resources:
   - ../../../../components/grafana-dashboards/ceph
   - ../../../../components/grafana-dashboards/cilium
   - ../../../../components/grafana-dashboards/backstage
+  - ../../../../components/grafana-dashboards/mimir
   - grafana.yaml
-  # Folder hierarchy (Applications / Infrastructure › Providers, Ceph, Kubernetes Platform › Envoy Gateway).
+  # Folder hierarchy (Applications / Infrastructure › Providers, Ceph, Kubernetes Platform › Envoy Gateway, Observability › Mimir).
   - grafana-folders.yaml
   - grafanadashboards.yaml
   - grafanadashboards-envoy.yaml
@@ -33,6 +34,8 @@ resources:
   - grafanadashboards-cilium.yaml
   # Backstage, in Applications.
   - grafanadashboards-backstage.yaml
+  # Mimir mixin dashboards (Infrastructure › Observability › Mimir).
+  - grafanadashboards-mimir.yaml
   # Every SLO (error budgets, with the SLO plugin's own burn alerts), as
   # GrafanaManifests the operator applies: edit them there, never with gcx.
   - slos

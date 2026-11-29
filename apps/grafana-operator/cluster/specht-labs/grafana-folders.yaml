@@ -14,6 +14,8 @@
 #     └─ Ceph                 — homelab Ceph cluster (ceph-mixin)
 #     └─ Kubernetes Platform  — cluster add-ons (argocd, cert-manager)
 #         └─ Envoy Gateway    — ingress / networking
+#     └─ Observability        — the LGTM stack in lgtm on specht-labs
+#         └─ Mimir            — Mimir mixin dashboards
 #
 # Never delete a GrafanaFolder here to rename or move it: the operator's finalizer
 # deletes the folder in Grafana, and with it every dashboard and alert rule still
@@ -95,3 +97,27 @@ spec:
       dashboards: grafana-cloud
   title: "Providers"
   parentFolderRef: infrastructure
+---
+# The self-hosted LGTM stack (namespace lgtm on specht-labs): Mimir now, Loki,
+# Tempo and Pyroscope dashboards belong next to it.
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: observability
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  title: "Observability"
+  parentFolderRef: infrastructure
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: mimir
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  title: "Mimir"
+  parentFolderRef: observability
