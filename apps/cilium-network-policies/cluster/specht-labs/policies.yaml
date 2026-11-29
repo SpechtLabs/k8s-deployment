@@ -171,6 +171,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # to fqdn:charts.redpanda.com
+    #   component:argocd consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: charts.redpanda.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # to fqdn:registry-1.docker.io
     #   component:argocd consumes api:helm-chart-repositories
     - toFQDNs:
@@ -2460,6 +2468,16 @@ spec:
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: tailscale
+    # to entity:host
+    #   rule cilium:tailscale-portmapper
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "1900"
+              protocol: UDP
+            - port: "5351"
+              protocol: UDP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
@@ -2631,6 +2649,16 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: tka-system
             app.kubernetes.io/instance: tka
+    # to entity:host
+    #   rule cilium:tailscale-portmapper
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "1900"
+              protocol: UDP
+            - port: "5351"
+              protocol: UDP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
