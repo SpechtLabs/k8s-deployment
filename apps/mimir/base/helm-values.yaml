@@ -291,11 +291,15 @@ mimir:
 # ingester at 200000): Mimir rejected all new series (err-mimir-max-series-per-
 # user), including SLO recordings and metrics-generator output. 300k needs the
 # 2560Mi ingesters above (~3.7KB per series). 2026-11-29: 450k for Cilium's
-# agent and Hubble metrics, with the ingesters at 4Gi; raise their memory
-# before going higher. If rejections recur with fewer active series, check the
+# agent and Hubble metrics, with the ingesters at 4Gi. 2026-11-29 later: 600k.
+# Active series were 238k (Cilium, Hubble, the LGTM stack's own metrics), but
+# that day's relabeling and rollouts held 359k in memory until the next head
+# compaction (80% of 450k); the ingesters used 1.4Gi at ~3.9KB a series, so 600k
+# needs ~2.3Gi of the 4Gi. Raise their memory before going higher. The alert
+# lgtm-mimir-tenant-series-limit fires at 80%. If rejections recur with fewer active series, check the
 # ingester ring for a stale member first (it shrinks each ingester's share of
 # the limit).
 runtimeConfig:
   overrides:
     spechtlabs:
-      max_global_series_per_user: 450000
+      max_global_series_per_user: 600000
