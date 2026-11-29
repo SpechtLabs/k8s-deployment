@@ -2,7 +2,7 @@
 # components/grafana-dashboards/cilium/ and is delivered via configMapRef
 # (ConfigMaps generated there). instanceSelector binds them to the external
 # Grafana Cloud instance defined in grafana.yaml; folderRef puts them in the
-# "Kubernetes Platform" folder. They cover both Cilium clusters: the
+# "Cilium" folder under Kubernetes Platform. They cover both Cilium clusters: the
 # ${datasource} variable offers Mimir (spechtlabs) (default, cluster
 # specht-labs) and Mimir (homelab) (cluster labk3s), and the cluster variable
 # follows it.
@@ -14,7 +14,7 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana-cloud
-  folderRef: kubernetes-platform
+  folderRef: cilium
   configMapRef:
     name: cilium-network-policy-dashboard
     key: cilium-network-policy.json
@@ -27,7 +27,7 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana-cloud
-  folderRef: kubernetes-platform
+  folderRef: cilium
   configMapRef:
     name: cilium-agent-operator-dashboard
     key: cilium-agent-operator.json
@@ -40,7 +40,7 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana-cloud
-  folderRef: kubernetes-platform
+  folderRef: cilium
   configMapRef:
     name: cilium-hubble-dashboard
     key: hubble.json
@@ -53,7 +53,7 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana-cloud
-  folderRef: kubernetes-platform
+  folderRef: cilium
   configMapRef:
     name: cilium-hubble-network-overview-namespace-dashboard
     key: hubble-network-overview-namespace.json
@@ -66,7 +66,7 @@ spec:
   instanceSelector:
     matchLabels:
       dashboards: grafana-cloud
-  folderRef: kubernetes-platform
+  folderRef: cilium
   configMapRef:
     name: cilium-hubble-dns-namespace-dashboard
     key: hubble-dns-namespace.json
