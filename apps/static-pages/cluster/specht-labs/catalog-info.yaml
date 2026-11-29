@@ -34,6 +34,9 @@ spec:
     - resource:specht-labs
     - resource:shared-gateway
     - resource:cedi-testing
+    # The upload API checks GitHub Actions' OIDC tokens against the keys at
+    # token.actions.githubusercontent.com.
+    - component:github
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Resource
