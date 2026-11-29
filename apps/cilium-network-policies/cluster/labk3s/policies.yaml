@@ -406,6 +406,14 @@ spec:
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
+    # to cidr:100.64.0.0/10
+    #   rule cilium:labk3s-scrape-nodes-without-agent
+    - toCIDR:
+        - 100.64.0.0/10
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
     # to entity:host
     #   rule cilium:labk3s-scrape-nodes
     - toEntities:
