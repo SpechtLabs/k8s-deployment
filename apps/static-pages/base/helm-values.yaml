@@ -89,6 +89,12 @@ configs:
     maxIdleConnsPerHost: 500
     timeout: 30s
     compression: false
+    # Resolve the backends (cdn.specht-labs.de, Backblaze) with the cluster
+    # DNS instead of 8.8.8.8/1.1.1.1: it forwards to public resolvers, so the
+    # answers are the same, and only lookups through it let Cilium's DNS proxy
+    # match the connections to the allowed names (toFQDNs). StaticPages
+    # v0.2.4+; older versions ignore it.
+    dnsServers: []
 
   output:
     format: long
