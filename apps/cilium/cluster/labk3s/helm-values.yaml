@@ -52,6 +52,14 @@ ipam:
 # tailscale0 like flannel was. udp 8472, the port the tailnet grant between
 # tag:k3s-node already allows. tailscale0's MTU is 1280; Cilium subtracts the
 # VXLAN overhead, so pods get 1230, as under flannel.
+# The home LAN delivers 802.1Q-tagged frames to the Pis' eth0 (mDNS from
+# 192.168.100.1, another VLAN). Cilium's datapath drops tagged frames by
+# default ("VLAN traffic disallowed by VLAN filter", ~35k in 40 min on
+# 2026-11-29), noise in every drop metric. [0] passes every VLAN to the kernel,
+# as before Cilium; the nodes use none themselves.
+bpf:
+  vlanBypass: [0]
+
 routingMode: tunnel
 tunnelProtocol: vxlan
 MTU: 1280
