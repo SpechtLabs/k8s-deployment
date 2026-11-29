@@ -203,6 +203,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # to fqdn:production.cloudfront.docker.com
+    #   component:argocd consumes api:helm-chart-repositories
+    - toFQDNs:
+        - matchName: production.cloudfront.docker.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # to fqdn:*.githubusercontent.com
     #   component:argocd consumes api:helm-chart-repositories
     #   component:argocd depends on component:github
@@ -321,7 +329,7 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # to tailnet svc:labk3s-argocd-api
+    # to tailnet svc:lab-gateway
     #   component:backstage consumes api:argocd-labk3s-api
     - toEndpoints:
         - matchLabels:
@@ -3050,7 +3058,7 @@ spec:
     egress: false
   ingress:
     # from component:backstage, toward the tailnet
-    #   component:backstage consumes api:argocd-labk3s-api (svc:labk3s-argocd-api)
+    #   component:backstage consumes api:argocd-labk3s-api (svc:lab-gateway)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: backstage
