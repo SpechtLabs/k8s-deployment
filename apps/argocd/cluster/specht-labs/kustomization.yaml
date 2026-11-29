@@ -58,6 +58,9 @@ patches:
                 scopes:
                   - openid
                 getUserInfo: true
+                # tsidp's groups claim (argocd-admins, argocd-viewers; homelab
+                # tailscale/policy/grants.yaml), read by policy.csv below.
+                insecureEnableGroups: true
                 Default: username
                 claimMapping:
                   Default: username
