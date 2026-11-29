@@ -15,22 +15,7 @@
 # shows up here first. A packet can be counted as forwarded twice (egress at the sending pod, ingress
 # at the receiving one) but dropped only once, so the SLI understates the drop share by up to about
 # 2x. Baseline not measured yet (metrics enabled 2026-11-29): revisit the exclusions and the objective
-# after 28 days, and tighten to 99.95% if the measured drop share allows. destinationDatasource: uid:
-# mimir-spechtlabs query: type: freeform freeform: query: |-
-# sum(rate(cilium_forward_count_total[$__rate_interval])) / (
-# sum(rate(cilium_forward_count_total[$__rate_interval])) +
-# (sum(rate(cilium_drop_count_total{reason!~"Policy denied|Policy denied by denylist|Unsupported L3
-# protocol|Unsupported L2 protocol|Stale or unroutable IP|Is a ClusterIP|Service backend not
-# found"}[$__rate_interval])) or vector(0)) ) objectives: - value: 0.999 window: 28d labels: - key:
-# service_name value: cilium - key: team_name value: specht-labs - key: tier value: platform - key:
-# sli value: availability alerting: labels: - key: service value: cilium fastBurn: labels: - key:
-# severity value: critical annotations: - key: runbook_url value: https://backstage.k8s.specht-
-# labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath - key:
-# summary value: 'Cilium is dropping packets fast for reasons other than policy: pod traffic is
-# failing now.' slowBurn: labels: - key: severity value: warning annotations: - key: runbook_url
-# value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-
-# cilium-alert/#slo-ciliumdatapath - key: summary value: Cilium is dropping a share of packets for
-# reasons other than policy over hours.
+# after 28 days, and tighten to 99.95% if the measured drop share allows.
 apiVersion: slo.ext.grafana.app/v1alpha1
 kind: SLO
 metadata:
@@ -46,3 +31,48 @@ spec:
     without ready pods). Every other reason counts as bad. A packet can count as forwarded twice but
     dropped once, so the SLI understates drops by up to 2x. Baseline not measured yet: revisit after 28
     days. Full reasoning in the file header (k8s-deployment slos/).
+  destinationDatasource:
+    uid: mimir-spechtlabs
+  query:
+    type: freeform
+    freeform:
+      query: |-
+        sum(rate(cilium_forward_count_total[$__rate_interval]))
+        / (
+          sum(rate(cilium_forward_count_total[$__rate_interval]))
+          + (sum(rate(cilium_drop_count_total{reason!~"Policy denied|Policy denied by denylist|Unsupported L3 protocol|Unsupported L2 protocol|Stale or unroutable IP|Is a ClusterIP|Service backend not found"}[$__rate_interval])) or vector(0))
+        )
+  objectives:
+  - value: 0.999
+    window: 28d
+  labels:
+  - key: service_name
+    value: cilium
+  - key: team_name
+    value: specht-labs
+  - key: tier
+    value: platform
+  - key: sli
+    value: availability
+  alerting:
+    labels:
+    - key: service
+      value: cilium
+    fastBurn:
+      labels:
+      - key: severity
+        value: critical
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath
+      - key: summary
+        value: 'Cilium is dropping packets fast for reasons other than policy: pod traffic is failing now.'
+    slowBurn:
+      labels:
+      - key: severity
+        value: warning
+      annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#slo-ciliumdatapath
+      - key: summary
+        value: Cilium is dropping a share of packets for reasons other than policy over hours.
