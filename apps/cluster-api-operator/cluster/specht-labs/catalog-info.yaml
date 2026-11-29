@@ -15,6 +15,8 @@ metadata:
     # cilium_host address (10.244.x), which Cilium sees as remote-node.
     specht-labs.de/cilium-ports: tcp:9443
     specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
+    # The operator and the providers it installs, each in a namespace of its own.
+    specht-labs.de/cilium-namespaces: capi-operator-system, capi-system, capi-kubeadm-bootstrap-system, capi-kubeadm-control-plane-system, caph-system
   tags: [cluster-api, hetzner]
   links:
     - url: https://cluster-api-operator.sigs.k8s.io

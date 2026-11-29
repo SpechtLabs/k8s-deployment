@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: metrics-server
     backstage.io/kubernetes-namespace: kube-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=metrics-server
+    specht-labs.de/cilium-metrics-ports: tcp:10250
   tags: [observability, kubernetes]
   links:
     - url: https://github.com/kubernetes-sigs/metrics-server

@@ -8,23 +8,6 @@
 apiVersion: specht-labs.de/v1alpha1
 kind: Cilium
 metadata:
-  name: scrape-pods
-  title: Alloy scrapes every pod's metrics
-  description: >-
-    grafana-k8s-monitoring's Alloy scrapes the pods' /metrics endpoints,
-    found through annotations and ServiceMonitors rather than relations.
-spec:
-  type: rule
-  target: cilium:specht-labs
-  owner: group:spechtlabs
-  from: [component:grafana-k8s-monitoring]
-  to: ['*']
-  # Every port, for now: each pod's metrics port differs. Narrow this once
-  # audit mode (Hubble's AUDIT verdicts) shows which ports Alloy uses.
----
-apiVersion: specht-labs.de/v1alpha1
-kind: Cilium
-metadata:
   name: scrape-nodes
   title: Alloy scrapes the nodes
   description: >-
@@ -82,8 +65,28 @@ spec:
     - fqdn:hass.elbschloss.xyz
     - fqdn:nas.elbschloss.xyz
     - fqdn:stream.elbschloss.xyz
-  # :80 for the plain-HTTP redirect.
-  ports: [tcp:443, tcp:80]
+  ports: [tcp:443]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: cert-checker-revocation
+  title: cert-checker reads revocation lists and issuers
+  description: >-
+    Over plain HTTP, the CRL and issuer URLs in the certificates it checks:
+    Let's Encrypt's (yr2.c.lencr.org, yr2.i.lencr.org) and Google Trust
+    Services' for the sites behind Cloudflare (c.pki.goog, i.pki.goog).
+spec:
+  type: rule
+  target: cilium:specht-labs
+  owner: group:spechtlabs
+  from: [component:cert-checker]
+  to:
+    - fqdn:*.c.lencr.org
+    - fqdn:*.i.lencr.org
+    - fqdn:c.pki.goog
+    - fqdn:i.pki.goog
+  ports: [tcp:80]
 ---
 apiVersion: specht-labs.de/v1alpha1
 kind: Cilium

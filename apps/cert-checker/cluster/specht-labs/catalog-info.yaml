@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: cert-checker
     backstage.io/kubernetes-namespace: cert-checker
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=cert-checker
+    specht-labs.de/cilium-metrics-ports: tcp:8080
   tags: [observability, certificates]
   links:
     - url: https://github.com/mogensen/cert-checker

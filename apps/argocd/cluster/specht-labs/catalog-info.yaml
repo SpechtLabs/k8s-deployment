@@ -11,6 +11,7 @@ metadata:
     backstage.io/kubernetes-namespace: argocd
     backstage.io/kubernetes-label-selector: app.kubernetes.io/part-of=argocd
     specht-labs.de/cilium-ports: tcp:8080
+    specht-labs.de/cilium-metrics-ports: tcp:5558, tcp:8080, tcp:8082, tcp:8083, tcp:8084
   tags: [gitops]
   links:
     - url: https://argocd.k8s.specht-labs.de

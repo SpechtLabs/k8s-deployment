@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: external-dns
     backstage.io/kubernetes-namespace: external-dns
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=external-dns
+    specht-labs.de/cilium-metrics-ports: tcp:7979
   tags: [networking, dns]
   links:
     - url: https://kubernetes-sigs.github.io/external-dns/
@@ -34,6 +35,9 @@ apiVersion: backstage.io/v1alpha1
 kind: Resource
 metadata:
   name: specht-labs.de
+  annotations:
+    # Managed through Cloudflare's API (api:cloudflare-api), not reached itself.
+    specht-labs.de/cilium-dst: none
   title: specht-labs.de (DNS zone)
   description: The specht-labs.de zone on Cloudflare. external-dns manages the apex, wildcard and *.k8s records; cert-manager writes its DNS-01 challenges here.
   tags: [dns]

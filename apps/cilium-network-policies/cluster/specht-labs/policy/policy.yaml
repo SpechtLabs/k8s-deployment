@@ -29,6 +29,10 @@ spec:
     # takes the whole cluster down. Their flows are still allowed on the
     # other end.
     exclude: [kube-system]
+  # Alloy scrapes every endpoint's specht-labs.de/cilium-metrics-ports (the
+  # ports its ServiceMonitors and scrape annotations name).
+  metrics:
+    scraper: component:grafana-k8s-monitoring
   # The Tailscale operator's egress proxies: a Service with
   # tailscale.com/tailnet-fqdn in namespace X gets a proxy in tailscale,
   # labelled with X.

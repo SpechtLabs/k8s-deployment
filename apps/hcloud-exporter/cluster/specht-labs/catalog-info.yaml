@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: hcloud-exporter
     backstage.io/kubernetes-namespace: monitoring
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=hcloud-exporter
+    specht-labs.de/cilium-metrics-ports: tcp:9501
   tags: [hetzner, observability]
   links:
     - url: https://promhippie.github.io/hcloud_exporter/

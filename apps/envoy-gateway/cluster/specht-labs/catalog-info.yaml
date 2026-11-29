@@ -14,6 +14,7 @@ metadata:
     # cilium_host address (10.244.x), which Cilium sees as remote-node.
     specht-labs.de/cilium-ports: tcp:9443
     specht-labs.de/cilium-allow: entity:kube-apiserver, entity:remote-node
+    specht-labs.de/cilium-metrics-ports: tcp:19001
   tags: [networking, gateway-api]
   links:
     - url: https://gateway.envoyproxy.io

@@ -11,6 +11,7 @@ metadata:
     backstage.io/kubernetes-namespace: lgtm
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=loki
     specht-labs.de/cilium-ports: tcp:8080
+    specht-labs.de/cilium-metrics-ports: tcp:3100, tcp:8080
   tags: [observability, logs]
   links:
     - url: https://grafana.com/oss/loki/

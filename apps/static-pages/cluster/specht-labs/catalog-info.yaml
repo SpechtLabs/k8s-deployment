@@ -13,6 +13,7 @@ metadata:
     backstage.io/kubernetes-namespace: static-pages
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=static-pages
     specht-labs.de/cilium-ports: tcp:8080, tcp:8081
+    specht-labs.de/cilium-metrics-ports: tcp:8081
   tags: [website]
   links:
     - url: https://specht-labs.de

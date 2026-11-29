@@ -12,6 +12,7 @@ metadata:
     argocd/app-name: tka
     backstage.io/kubernetes-namespace: tka-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=tka
+    specht-labs.de/cilium-metrics-ports: tcp:8080
   tags: [auth, kubernetes]
 spec:
   type: service

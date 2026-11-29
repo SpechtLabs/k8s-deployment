@@ -10,6 +10,7 @@ metadata:
     argocd/app-name: cilium
     backstage.io/kubernetes-namespace: kube-system
     backstage.io/kubernetes-label-selector: app.kubernetes.io/part-of=cilium
+    specht-labs.de/cilium-metrics-ports: tcp:9966
   tags: [networking]
   links:
     - url: https://cilium.io
