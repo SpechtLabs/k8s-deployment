@@ -87,6 +87,7 @@ spec:
     #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.specht-labs.de: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (helm.cilium.io: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (pkgs.tailscale.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.redpanda.com: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (registry-1.docker.io: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (auth.docker.io: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s consumes api:helm-chart-repositories (production.cloudflare.docker.com: no L7 proxy on this cluster, so the world)
@@ -573,6 +574,16 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: tka-system
             app.kubernetes.io/instance: tka
+    # to entity:host
+    #   rule cilium:labk3s-tailscale-portmapper
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "1900"
+              protocol: UDP
+            - port: "5351"
+              protocol: UDP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
