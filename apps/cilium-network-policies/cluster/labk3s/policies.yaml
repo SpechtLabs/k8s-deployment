@@ -268,6 +268,20 @@ spec:
             io.kubernetes.pod.namespace: cert-manager
             app.kubernetes.io/instance: cert-manager
   egress:
+    # to entity:world
+    #   component:cert-manager-labk3s consumes api:cloudflare-api (api.cloudflare.com: no L7 proxy on this cluster, so the world)
+    #   component:cert-manager-labk3s consumes api:letsencrypt-acme (acme-v02.api.letsencrypt.org: no L7 proxy on this cluster, so the world)
+    #   rule cilium:labk3s-cert-manager-propagation-check (*.ns.cloudflare.com: no L7 proxy on this cluster, so the world)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: TCP
+            - port: "53"
+              protocol: UDP
+            - port: "443"
+              protocol: TCP
     # to entity:kube-apiserver
     #   component:cert-manager-labk3s consumes api:labk3s-kubernetes-api-in-cluster
     - toEntities:
@@ -335,6 +349,149 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
+  name: allow-component-envoy-gateway-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/envoy-gateway-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "Envoy Gateway (labk3s) (component:envoy-gateway-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: envoy-gateway-system
+    matchExpressions:
+      - key: app.kubernetes.io/name
+        operator: In
+        values:
+          - gateway-helm
+          - envoy
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from entity:kube-apiserver
+    #   allowed by component:envoy-gateway-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    # from entity:host
+    #   allowed by component:envoy-gateway-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    # from entity:remote-node
+    #   allowed by component:envoy-gateway-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "9443"
+              protocol: TCP
+    # from component:grafana-k8s-monitoring-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "19001"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values:
+                - gateway-helm
+                - envoy
+  egress:
+    # to entity:kube-apiserver
+    #   component:envoy-gateway-labk3s consumes api:labk3s-kubernetes-api-in-cluster
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values:
+                - gateway-helm
+                - envoy
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-external-dns-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/external-dns-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "external-dns (labk3s) (component:external-dns-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: external-dns
+      app.kubernetes.io/instance: external-dns
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:grafana-k8s-monitoring-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/instance: external-dns
+  egress:
+    # to entity:world
+    #   component:external-dns-labk3s consumes api:cloudflare-api (api.cloudflare.com: no L7 proxy on this cluster, so the world)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to entity:kube-apiserver
+    #   component:external-dns-labk3s consumes api:labk3s-kubernetes-api-in-cluster
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/instance: external-dns
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
   name: allow-component-grafana-k8s-monitoring-labk3s
   labels:
     app.kubernetes.io/managed-by: backstage
@@ -375,6 +532,31 @@ spec:
       toPorts:
         - ports:
             - port: "80"
+              protocol: TCP
+    # to component:external-dns-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/instance: external-dns
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+    # to component:envoy-gateway-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values:
+                - gateway-helm
+                - envoy
+      toPorts:
+        - ports:
+            - port: "19001"
               protocol: TCP
     # to component:ceph-csi-rbd
     #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
@@ -426,6 +608,8 @@ spec:
               protocol: TCP
             - port: "9963"
               protocol: TCP
+            - port: "9964"
+              protocol: TCP
             - port: "9965"
               protocol: TCP
             - port: "10250"
@@ -441,6 +625,8 @@ spec:
             - port: "9962"
               protocol: TCP
             - port: "9963"
+              protocol: TCP
+            - port: "9964"
               protocol: TCP
             - port: "9965"
               protocol: TCP
@@ -514,6 +700,16 @@ spec:
     #   every port: no specht-labs.de/cilium-ports
     - toEntities:
         - world
+    # to resource:lab-gateway
+    #   allowed by resource:lab-gateway (specht-labs.de/cilium-allow)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: lab
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
     # to component:argocd-labk3s
     #   allowed by component:argocd-labk3s (specht-labs.de/cilium-allow)
     - toEndpoints:
@@ -592,6 +788,46 @@ spec:
               protocol: UDP
             - port: "5351"
               protocol: UDP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-resource-lab-gateway
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: resource:default/lab-gateway
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "lab Gateway (resource:lab-gateway): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: envoy-gateway-system
+      gateway.envoyproxy.io/owning-gateway-name: lab
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:tailscale-labk3s
+    #   allowed by resource:lab-gateway (specht-labs.de/cilium-allow)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+      toPorts:
+        - ports:
+            - port: "10443"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: lab
+  egress:
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.envoyproxy.io/owning-gateway-name: lab
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
