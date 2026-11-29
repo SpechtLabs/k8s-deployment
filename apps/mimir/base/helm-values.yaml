@@ -109,12 +109,15 @@ ingester:
   # flood OOM-kills THIS pod, never the node. 1280Mi was hit at ~262k in-memory
   # series across tenants (1.2Gi peak, 2026-11-24); 2560Mi covers the 300k
   # spechtlabs limit below plus the other tenants at ~3.7KB per series.
+  # Sized for the 450k series limit below: 2026-11-29 each ingester held every
+  # spechtlabs series (~171k) in ~1.1GiB, ~6.6KB per series with overhead; 450k
+  # lands near 3GiB. The cx33 workers have 7.8GiB allocatable.
   resources:
     requests:
       cpu: 200m
-      memory: 1Gi
+      memory: 1536Mi
     limits:
-      memory: 2560Mi
+      memory: 4Gi
 
 store_gateway:
   # Zone-aware RF3, mirroring the ingester: one StatefulSet per region.
@@ -218,10 +221,12 @@ mimir:
 # recordings, span metrics from the trace surge and that day's rollouts, every
 # ingester at 200000): Mimir rejected all new series (err-mimir-max-series-per-
 # user), including SLO recordings and metrics-generator output. 300k needs the
-# 2560Mi ingesters above (~3.7KB per series); raise their memory before going
-# higher. If rejections recur with fewer active series, check the ingester ring
-# for a stale member first (it shrinks each ingester's share of the limit).
+# 2560Mi ingesters above (~3.7KB per series). 2026-11-29: 450k for Cilium's
+# agent and Hubble metrics, with the ingesters at 4Gi; raise their memory
+# before going higher. If rejections recur with fewer active series, check the
+# ingester ring for a stale member first (it shrinks each ingester's share of
+# the limit).
 runtimeConfig:
   overrides:
     spechtlabs:
-      max_global_series_per_user: 300000
+      max_global_series_per_user: 450000
