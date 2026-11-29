@@ -2350,6 +2350,30 @@ spec:
               protocol: TCP
             - port: "4318"
               protocol: TCP
+    # to fqdn:github.com
+    #   component:static-pages depends on component:github
+    - toFQDNs:
+        - matchName: github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:api.github.com
+    #   component:static-pages depends on component:github
+    - toFQDNs:
+        - matchName: api.github.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:*.githubusercontent.com
+    #   component:static-pages depends on component:github
+    - toFQDNs:
+        - matchPattern: "*.githubusercontent.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # to fqdn:s3.eu-central-003.backblazeb2.com
     #   component:static-pages depends on resource:cedi-testing
     - toFQDNs:
