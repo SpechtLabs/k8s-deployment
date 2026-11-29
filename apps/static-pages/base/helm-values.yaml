@@ -176,3 +176,7 @@ configs:
     - domain: sigil.specht-labs.de
       git:
         repository: SpechtLabs/sigil
+
+    - domain: backstage-tailscale.specht-labs.de
+      git:
+        repository: SpechtLabs/backstage-plugin-tailscale
