@@ -33,6 +33,10 @@ spec:
   providesApis:
     - api:mimir-remote-write
     - api:mimir-query
+  # The rollout-operator (in Mimir's chart, labelled instance=mimir) rolls the
+  # zone-aware StatefulSets of the whole lgtm namespace through the API.
+  consumesApis:
+    - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
     - resource:tailnet-gateway

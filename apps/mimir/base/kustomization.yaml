@@ -9,6 +9,9 @@ helmCharts:
     releaseName: mimir
     namespace: lgtm
     valuesFile: helm-values.yaml
+    # The rollout-operator's CRDs (ZoneAwarePodDisruptionBudget, ReplicaTemplate),
+    # from its chart's crds/ directory.
+    includeCRDs: true
 
 # Pod label name, unique per system. The rollout-operator finds a StatefulSet's
 # pods by this label alone (pkg/controller: name=<template label>), and the

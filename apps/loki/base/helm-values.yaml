@@ -92,6 +92,12 @@ ingester:
   # PVC provisioned in-region. Survives a full region loss (2/3 zones keep quorum).
   replicas: 3
   maxUnavailable: 1              # chart requires this set when replicas > 1
+  # Each zone is its own StatefulSet; with RollingUpdate a config change
+  # restarted all three at once (2026-11-29: ~2 minutes without log writes).
+  # OnDelete hands them to the rollout-operator (Mimir's chart, one for all of
+  # lgtm), which deletes one zone's pod at a time and waits for it to be ready.
+  updateStrategy:
+    type: OnDelete
   zoneAwareReplication:
     enabled: true
     zoneA:

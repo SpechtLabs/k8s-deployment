@@ -17,17 +17,34 @@ alertmanager:
 ruler:
   enabled: false              # not needed for v1
 rollout_operator:
-  # Must stay off in the shared lgtm namespace. loki, mimir and tempo zone pods
-  # all carry rollout-group=ingester AND name=ingester-zone-{a,b,c} (both in the
-  # immutable StatefulSet selectors), so the operator treats e.g. the loki,
-  # mimir and tempo zone-a pods as one StatefulSet's pods and evicts each
-  # system's pods to the other's revision in an endless loop (seen 2026-11-18).
+  # One rollout-operator for the whole lgtm namespace: it rolls every
+  # StatefulSet labelled rollout-group with updateStrategy OnDelete, Mimir's,
+  # Loki's and Tempo's zone-aware ingesters and Mimir's store-gateways, one
+  # zone at a time. StatefulSets with the same rollout-group (ingester: all
+  # nine) form one group, and it updates one of them only while every pod of
+  # the group is ready, so the three systems' zones roll one after another.
   #
-  # Consequence: the mimir ingester/store-gateway (and tempo ingester)
-  # StatefulSets use updateStrategy OnDelete and NEVER roll on their own. After
-  # a change to them, delete the pods by hand one zone at a time, waiting for
-  # each to be Ready (kubectl -n lgtm delete pod mimir-ingester-zone-a-0, ...).
-  enabled: false
+  # It was off until 2026-11-29: it finds a StatefulSet's pods by the pod label
+  # name alone, all three systems labelled their zone-a ingesters
+  # name=ingester-zone-a, and it evicted the other systems' pods to its own
+  # revision in an endless loop (2026-11-18). Mimir's and Tempo's pods are now
+  # named <system>-ingester-zone-x (patches in apps/{mimir,tempo}/base/
+  # kustomization.yaml); Loki keeps ingester-zone-x. Keep name unique per
+  # system before adding any zone-aware StatefulSet here.
+  #
+  # Webhooks off: they gate evictions (node drains) through zone-aware PDB
+  # objects, and there are none. The controller still asks its eviction
+  # controller before each delete, which allows pods outside any ZPDB. Its
+  # CRDs come from includeCRDs in kustomization.yaml.
+  enabled: true
+  webhooks:
+    enabled: false
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 200Mi
 
 global:
   extraEnvFrom:
