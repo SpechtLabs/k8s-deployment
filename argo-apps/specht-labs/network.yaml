@@ -11,6 +11,13 @@ spec:
             path: apps/cilium/cluster/specht-labs
             namespace: kube-system
             wave: "-1"
+          # The default deny and its allows, rendered by Backstage from the
+          # catalog (PRs from backstage/cilium-network-policies). Enforced
+          # only once policyAuditMode is off in apps/cilium/base.
+          - name: cilium-network-policies
+            path: apps/cilium-network-policies/cluster/specht-labs
+            namespace: kube-system
+            wave: "-1"
           - name: tailscale
             path: apps/tailscale/cluster/specht-labs
             namespace: tailscale
