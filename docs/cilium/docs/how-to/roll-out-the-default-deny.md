@@ -2,7 +2,7 @@
 
 Use this to turn the rendered policy from a file into enforcement: first in audit mode, where Cilium only reports what it would drop, then for real. It's also where to come back to for rolling it back.
 
-**Where it stands:** on specht-labs, steps 1 and 2 were done on 2026-11-29 (audit mode on at 14:57 UTC, the policy applied at 15:45 UTC), so the cluster is in step 3; enforcement (step 4) hasn't started. labk3s is untouched ([below](#labk3s)). Plan for at least a week in audit mode: CronJobs, nightly backups and certificate renewals run rarely, and each one that's missing from the catalog only shows up when it runs.
+**Where it stands:** on specht-labs, steps 1 and 2 were done on 2026-11-29 (audit mode on at 14:57 UTC, the policy applied at 15:45 UTC), so the cluster is in step 3; enforcement (step 4) hasn't started. labk3s is at the same stage since 2026-11-29 16:46 UTC ([below](#labk3s)). Plan for at least a week in audit mode: CronJobs, nightly backups and certificate renewals run rarely, and each one that's missing from the catalog only shows up when it runs.
 
 Make sure first:
 
@@ -150,9 +150,9 @@ After step 4, pods outside kube-system reach what the catalog says and nothing e
 
 ## labk3s {#labk3s}
 
-The same stages for `cilium:labk3s`, with what's different on the Pi cluster. As of 2026-11-29 none of it has been done: `policies.yaml` is rendered and committed next to [`policy/`](https://github.com/SpechtLabs/k8s-deployment/tree/main/apps/cilium-network-policies/cluster/labk3s/policy), no Application applies it, and the render has no problems. Read [labk3s: a policy without an L7 proxy](../explanation/labk3s-without-an-l7-proxy.md) first: `fqdn:` destinations are `world` there, and Hubble shows no names.
+The same stages for `cilium:labk3s`, with what's different on the Pi cluster. Steps 1 and 2 were done on 2026-11-29 (audit mode on at 16:45 UTC, the policy applied by `argo-apps/labk3s/cilium-network-policies.yaml` right after), so labk3s is in step 3. Read [labk3s: a policy without an L7 proxy](../explanation/labk3s-without-an-l7-proxy.md) first: `fqdn:` destinations are `world` there, and Hubble shows no names.
 
-**What you can't lean on.** labk3s's agent, operator and Hubble metrics have ServiceMonitors since 2026-11-29, which labk3s's Alloy scrapes into the `homelab` tenant, but on 2026-11-29 at 01:21 UTC `up{cluster="labk3s"}` in `mimir-homelab` had no Cilium targets yet. Check that they're there before you rely on the audit alert or the dashboards for labk3s. The DNS metrics stay empty either way, since there's no DNS proxy. There's no Hubble relay or UI. For the flows themselves, run `hubble observe` in each agent; it only sees its own node's flows, and on a busy node the ring buffer holds a few minutes:
+**What you can't lean on.** labk3s's agent, operator and Hubble metrics have ServiceMonitors since 2026-11-29, which labk3s's Alloy scrapes into the `homelab` tenant, and on 2026-11-29 at 16:44 UTC all eight agents were scraped. Check `count(up{cluster="labk3s", job="cilium-agent"} == 1)` against the node count before you rely on the audit alert or the dashboards: that afternoon Alloy's Kubernetes discovery went stale after an etcd blip and scraped none of the four new blades until its pod was restarted. The DNS metrics stay empty either way, since there's no DNS proxy. There's no Hubble relay or UI. For the flows themselves, run `hubble observe` in each agent; it only sees its own node's flows, and on a busy node the ring buffer holds a few minutes:
 
 ```sh
 for p in $(kubectl -n kube-system get pods -l k8s-app=cilium -o name); do

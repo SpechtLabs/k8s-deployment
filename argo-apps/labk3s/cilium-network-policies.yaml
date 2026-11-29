@@ -1,0 +1,23 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cilium-network-policies
+  namespace: argocd
+spec:
+  destination:
+    namespace: kube-system
+    server: https://kubernetes.default.svc
+  project: default
+  # The default deny and its allows for labk3s, rendered by Backstage from the
+  # catalog (PRs from backstage/cilium-network-policies-labk3s). Enforced only
+  # once policyAuditMode is off in apps/cilium/cluster/labk3s.
+  source:
+    path: apps/cilium-network-policies/cluster/labk3s
+    repoURL: https://github.com/SpechtLabs/k8s-deployment.git
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true
