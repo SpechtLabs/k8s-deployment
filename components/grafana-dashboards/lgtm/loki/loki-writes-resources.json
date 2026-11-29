@@ -751,6 +751,6 @@
   },
   "timezone": "utc",
   "title": "Loki / Writes Resources",
-  "uid": "writes-resources",
+  "uid": "loki-writes-resources",
   "version": 0
 }

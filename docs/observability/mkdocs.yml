@@ -1,0 +1,32 @@
+site_name: Observability
+site_description: The self-hosted LGTM stack on specht-labs (Mimir, Loki, Tempo, Pyroscope) and how to run it
+repo_url: https://github.com/SpechtLabs/k8s-deployment
+edit_uri: edit/main/docs/observability/docs/
+nav:
+  - Overview: index.md
+  - How-to guides:
+      - Respond to an LGTM alert: how-to/respond-to-an-lgtm-alert.md
+      - Query a tenant from your machine: how-to/query-a-tenant.md
+      - Change a limit: how-to/change-a-limit.md
+      - Roll out a change to a stateful component: how-to/roll-out-a-stateful-change.md
+      - Update the dashboards or alerts: how-to/update-the-dashboards-and-alerts.md
+  - Reference:
+      - The stack on specht-labs: reference/deployment.md
+      - Scrape jobs and labels: reference/jobs-and-labels.md
+      - Caches: reference/caches.md
+      - Dashboards: reference/dashboards.md
+      - Alerts and SLOs: reference/alerts-and-slos.md
+  - Explanation:
+      - Four systems in one namespace: explanation/one-namespace.md
+plugins:
+  - techdocs-core
+# Explicit heading ids ({#...}): the runbook sections keep the anchors the
+# rules' and SLOs' runbook_url points at (the rule uid, slo-<SLO name>).
+markdown_extensions:
+  - attr_list
+  - admonition
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn

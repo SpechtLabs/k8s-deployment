@@ -1607,6 +1607,6 @@
   },
   "timezone": "utc",
   "title": "Loki / Writes",
-  "uid": "writes",
+  "uid": "loki-writes",
   "version": 0
 }

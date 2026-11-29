@@ -282,6 +282,10 @@ def adapt(d, system, stem, rules, prefix, extra=None):
         if isinstance(v.get("definition"), str):
             v["definition"] = rewrite(v["definition"], system, rules, prefix)
     d["uid"] = d.get("uid") or f"{stem}"[:40]
+    # Loki's mixin uses bare words (reads, logs, operational): uids are unique
+    # across the Grafana stack, and nothing links to these by uid.
+    if system == "loki" and not d["uid"].startswith("loki-"):
+        d["uid"] = f"loki-{d['uid']}"
     d["title"] = TITLES.get(stem, d["title"])
     d["tags"] = sorted(set(d.get("tags") or []) | {system})
     d.pop("id", None)

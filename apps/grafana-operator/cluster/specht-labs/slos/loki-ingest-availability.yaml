@@ -45,6 +45,8 @@ spec:
       - key: severity
         value: critical
       annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#slo-lokiingestavail
       - key: summary
         value: 'Loki is rejecting pushes fast: telemetry is being lost now.'
     slowBurn:
@@ -52,5 +54,7 @@ spec:
       - key: severity
         value: warning
       annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#slo-lokiingestavail
       - key: summary
         value: Loki is rejecting a share of pushes over hours.

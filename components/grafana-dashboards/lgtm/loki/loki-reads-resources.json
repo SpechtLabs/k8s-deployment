@@ -1446,6 +1446,6 @@
   },
   "timezone": "utc",
   "title": "Loki / Reads Resources",
-  "uid": "reads-resources",
+  "uid": "loki-reads-resources",
   "version": 0
 }

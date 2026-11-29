@@ -44,6 +44,8 @@ spec:
       - key: severity
         value: critical
       annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#slo-mimirqueryavail
       - key: summary
         value: 'Mimir queries are failing fast: alert and SLO evaluation is impaired.'
     slowBurn:
@@ -51,5 +53,7 @@ spec:
       - key: severity
         value: warning
       annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#slo-mimirqueryavail
       - key: summary
         value: Mimir queries are failing a small share over hours.

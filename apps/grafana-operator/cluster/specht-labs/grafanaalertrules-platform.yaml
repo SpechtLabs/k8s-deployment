@@ -151,6 +151,7 @@ spec:
       service: loki
       category: health
     annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#pf-loki-ingest-stalled
       summary: Loki hasn't accepted a log push for 15m
       description: 'loki-distributor answered no push with 2xx for 15m (normally ≈10/s). The Loki ingestion
         SLO can''t see this: with no pushes at all there are no failed ones. Distributor/gateway down,
@@ -210,6 +211,7 @@ spec:
       service: tempo
       category: health
     annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#pf-tempo-ingest-stalled
       summary: Tempo hasn't accepted a trace push for 15m
       description: tempo-distributor answered no OTLP/HTTP push with 2xx for 15m (normally ≈0.4/s). The
         Tempo ingestion SLO can't see this. Distributor down, or every writer stopped. Measured by Beyla,

@@ -2160,6 +2160,6 @@
   },
   "timezone": "utc",
   "title": "Loki / Reads",
-  "uid": "reads",
+  "uid": "loki-reads",
   "version": 0
 }

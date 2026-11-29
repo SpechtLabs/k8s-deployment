@@ -49,6 +49,8 @@ kind: System
 metadata:
   name: observability
   title: Observability
+  annotations:
+    backstage.io/techdocs-ref: url:https://github.com/SpechtLabs/k8s-deployment/tree/main/docs/observability
   description: >-
     Loki, Mimir, Tempo and Pyroscope on specht-labs with their buckets, the
     Grafana operator and cert-checker, and what ships telemetry into them:

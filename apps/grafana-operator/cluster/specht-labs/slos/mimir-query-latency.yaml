@@ -43,6 +43,8 @@ spec:
       - key: severity
         value: critical
       annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#slo-mimirquerylatency
       - key: summary
         value: Mimir queries are slower than 2.5s for many requests.
     slowBurn:
@@ -50,5 +52,7 @@ spec:
       - key: severity
         value: warning
       annotations:
+      - key: runbook_url
+        value: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#slo-mimirquerylatency
       - key: summary
         value: Mimir queries are getting slower than 2.5s over hours.
