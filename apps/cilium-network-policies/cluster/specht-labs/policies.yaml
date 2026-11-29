@@ -77,14 +77,8 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: argocd
-            app.kubernetes.io/part-of: argocd
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -93,15 +87,24 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
-  egress:
-    # to fqdn:idp.sphinx-map.ts.net
-    #   component:argocd consumes api:tsidp-oidc
-    - toFQDNs:
-        - matchName: idp.sphinx-map.ts.net
       toPorts:
         - ports:
-            - port: "443"
+            - port: "5558"
               protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8082"
+              protocol: TCP
+            - port: "8083"
+              protocol: TCP
+            - port: "8084"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+  egress:
     # to component:grafana-k8s-monitoring
     #   component:argocd consumes api:alloy-otlp
     - toEndpoints:
@@ -219,6 +222,14 @@ spec:
               protocol: TCP
             - port: "6443"
               protocol: TCP
+    # to fqdn:idp.sphinx-map.ts.net
+    #   component:argocd consumes api:tsidp-oidc
+    - toFQDNs:
+        - matchName: idp.sphinx-map.ts.net
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # to fqdn:github.com
     #   component:argocd depends on component:github
     - toFQDNs:
@@ -270,14 +281,8 @@ spec:
         - ports:
             - port: "7007"
               protocol: TCP
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: backstage
-            app.kubernetes.io/name: backstage
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -286,6 +291,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9464"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: backstage
+            app.kubernetes.io/name: backstage
   egress:
     # to component:argocd
     #   component:backstage consumes api:argocd-api
@@ -296,14 +310,6 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
-              protocol: TCP
-    # to fqdn:idp.sphinx-map.ts.net
-    #   component:backstage consumes api:tsidp-oidc
-    - toFQDNs:
-        - matchName: idp.sphinx-map.ts.net
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     # to tailnet svc:labk3s-argocd-api
     #   component:backstage consumes api:argocd-labk3s-api
@@ -350,15 +356,13 @@ spec:
               protocol: TCP
             - port: "6443"
               protocol: TCP
-    # to resource:backstage-db
-    #   component:backstage depends on resource:backstage-db
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: backstage
-            cnpg.io/cluster: backstage-db
+    # to fqdn:idp.sphinx-map.ts.net
+    #   component:backstage consumes api:tsidp-oidc
+    - toFQDNs:
+        - matchName: idp.sphinx-map.ts.net
       toPorts:
         - ports:
-            - port: "5432"
+            - port: "443"
               protocol: TCP
     # to fqdn:github.com
     #   component:backstage depends on component:github
@@ -393,6 +397,16 @@ spec:
             - port: "22"
               protocol: TCP
             - port: "443"
+              protocol: TCP
+    # to resource:backstage-db
+    #   component:backstage depends on resource:backstage-db
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: backstage
+            cnpg.io/cluster: backstage-db
+      toPorts:
+        - ports:
+            - port: "5432"
               protocol: TCP
     # its own pods
     - toEndpoints:
@@ -450,17 +464,6 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: bogen-web
             app.kubernetes.io/name: bogen-web
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # its own pods
     - toEndpoints:
@@ -487,14 +490,8 @@ spec:
     ingress: false
     egress: false
   ingress:
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: cert-checker
-            app.kubernetes.io/instance: cert-checker
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -503,6 +500,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cert-checker
+            app.kubernetes.io/instance: cert-checker
   egress:
     # its own pods
     - toEndpoints:
@@ -515,8 +521,6 @@ spec:
         - matchName: cedi.dev
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:metallglanz.com
@@ -525,8 +529,6 @@ spec:
         - matchName: metallglanz.com
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:argocd.specht-labs.de
@@ -535,8 +537,6 @@ spec:
         - matchName: argocd.specht-labs.de
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:cert-checker.cedi.dev
@@ -545,8 +545,6 @@ spec:
         - matchName: cert-checker.cedi.dev
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:grafana.specht-labs.de
@@ -555,8 +553,6 @@ spec:
         - matchName: grafana.specht-labs.de
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:cedric-kienzler.de
@@ -565,8 +561,6 @@ spec:
         - matchName: cedric-kienzler.de
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:goldschmiede-metallglanz.de
@@ -575,8 +569,6 @@ spec:
         - matchName: goldschmiede-metallglanz.de
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:short.cedi.dev
@@ -585,8 +577,6 @@ spec:
         - matchName: short.cedi.dev
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:ccl.pw
@@ -595,8 +585,6 @@ spec:
         - matchName: ccl.pw
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:dash.ccl.pw
@@ -605,8 +593,6 @@ spec:
         - matchName: dash.ccl.pw
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:kienzler.io
@@ -615,8 +601,6 @@ spec:
         - matchName: kienzler.io
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:hass.elbschloss.xyz
@@ -625,8 +609,6 @@ spec:
         - matchName: hass.elbschloss.xyz
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:nas.elbschloss.xyz
@@ -635,8 +617,6 @@ spec:
         - matchName: nas.elbschloss.xyz
       toPorts:
         - ports:
-            - port: "80"
-              protocol: TCP
             - port: "443"
               protocol: TCP
     # to fqdn:stream.elbschloss.xyz
@@ -645,9 +625,39 @@ spec:
         - matchName: stream.elbschloss.xyz
       toPorts:
         - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:*.c.lencr.org
+    #   rule cilium:cert-checker-revocation
+    - toFQDNs:
+        - matchPattern: "*.c.lencr.org"
+      toPorts:
+        - ports:
             - port: "80"
               protocol: TCP
-            - port: "443"
+    # to fqdn:*.i.lencr.org
+    #   rule cilium:cert-checker-revocation
+    - toFQDNs:
+        - matchPattern: "*.i.lencr.org"
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # to fqdn:c.pki.goog
+    #   rule cilium:cert-checker-revocation
+    - toFQDNs:
+        - matchName: c.pki.goog
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # to fqdn:i.pki.goog
+    #   rule cilium:cert-checker-revocation
+    - toFQDNs:
+        - matchName: i.pki.goog
+      toPorts:
+        - ports:
+            - port: "80"
               protocol: TCP
 ---
 apiVersion: cilium.io/v2
@@ -685,14 +695,8 @@ spec:
         - ports:
             - port: "10250"
               protocol: TCP
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: cert-manager
-            app.kubernetes.io/instance: cert-manager
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -701,19 +705,28 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
-  egress:
-    # to fqdn:acme-v02.api.letsencrypt.org
-    #   component:cert-manager consumes api:letsencrypt-acme
-    - toFQDNs:
-        - matchName: acme-v02.api.letsencrypt.org
       toPorts:
         - ports:
-            - port: "443"
+            - port: "9402"
               protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cert-manager
+            app.kubernetes.io/instance: cert-manager
+  egress:
     # to fqdn:api.cloudflare.com
     #   component:cert-manager consumes api:cloudflare-api
     - toFQDNs:
         - matchName: api.cloudflare.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:acme-v02.api.letsencrypt.org
+    #   component:cert-manager consumes api:letsencrypt-acme
+    - toFQDNs:
+        - matchName: acme-v02.api.letsencrypt.org
       toPorts:
         - ports:
             - port: "443"
@@ -773,14 +786,8 @@ spec:
     ingress: false
     egress: false
   ingress:
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/part-of: cilium
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -789,6 +796,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9966"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/part-of: cilium
   egress:
     # to entity:kube-apiserver
     #   component:cilium consumes api:specht-labs-kubernetes-api
@@ -866,17 +882,6 @@ spec:
               values:
                 - cloudnative-pg
                 - plugin-barman-cloud
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to entity:kube-apiserver
     #   component:cloudnative-pg consumes api:specht-labs-kubernetes-api
@@ -932,6 +937,14 @@ spec:
   description: "Cluster API Operator (component:cluster-api-operator): what reaches it, and what it reaches."
   endpointSelector:
     matchExpressions:
+      - key: io.kubernetes.pod.namespace
+        operator: In
+        values:
+          - capi-operator-system
+          - capi-system
+          - capi-kubeadm-bootstrap-system
+          - capi-kubeadm-control-plane-system
+          - caph-system
       - key: control-plane
         operator: In
         values:
@@ -960,22 +973,19 @@ spec:
     # its own pods
     - fromEndpoints:
         - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - capi-operator-system
+                - capi-system
+                - capi-kubeadm-bootstrap-system
+                - capi-kubeadm-control-plane-system
+                - caph-system
             - key: control-plane
               operator: In
               values:
                 - controller-manager
                 - caph-controller-manager
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to fqdn:api.hetzner.cloud
     #   component:cluster-api-operator consumes api:hetzner-cloud-api
@@ -1032,6 +1042,14 @@ spec:
     # its own pods
     - toEndpoints:
         - matchExpressions:
+            - key: io.kubernetes.pod.namespace
+              operator: In
+              values:
+                - capi-operator-system
+                - capi-system
+                - capi-kubeadm-bootstrap-system
+                - capi-kubeadm-control-plane-system
+                - caph-system
             - key: control-plane
               operator: In
               values:
@@ -1078,6 +1096,20 @@ spec:
         - ports:
             - port: "9443"
               protocol: TCP
+    # from component:grafana-k8s-monitoring
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: NotIn
+              values:
+                - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "19001"
+              protocol: TCP
     # its own pods
     - fromEndpoints:
         - matchLabels:
@@ -1088,17 +1120,6 @@ spec:
               values:
                 - gateway-helm
                 - envoy
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to entity:kube-apiserver
     #   component:envoy-gateway consumes api:specht-labs-kubernetes-api
@@ -1150,14 +1171,8 @@ spec:
     ingress: false
     egress: false
   ingress:
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: external-dns
-            app.kubernetes.io/instance: external-dns
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -1166,6 +1181,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/instance: external-dns
   egress:
     # to fqdn:api.cloudflare.com
     #   component:external-dns consumes api:cloudflare-api
@@ -1235,17 +1259,6 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: gibson
             app.kubernetes.io/name: gibson
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # its own pods
     - toEndpoints:
@@ -1344,42 +1357,48 @@ spec:
             - port: "50055"
               protocol: TCP
   egress:
-    # to component:mimir
-    #   component:grafana-k8s-monitoring consumes api:mimir-remote-write
-    #   component:grafana-k8s-monitoring consumes api:mimir-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: lgtm
-            app.kubernetes.io/instance: mimir
     # to component:loki
     #   component:grafana-k8s-monitoring consumes api:loki-push
     #   component:grafana-k8s-monitoring consumes api:loki-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: lgtm
             app.kubernetes.io/instance: loki
-    # to component:tempo
-    #   component:grafana-k8s-monitoring consumes api:tempo-otlp
-    #   component:grafana-k8s-monitoring consumes api:tempo-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "9150"
+              protocol: TCP
+    # to component:mimir
+    #   component:grafana-k8s-monitoring consumes api:mimir-query
+    #   component:grafana-k8s-monitoring consumes api:mimir-remote-write
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: lgtm
-            app.kubernetes.io/instance: tempo
+            app.kubernetes.io/instance: mimir
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "9150"
+              protocol: TCP
     # to component:pyroscope
     #   component:grafana-k8s-monitoring consumes api:pyroscope-push
     #   component:grafana-k8s-monitoring consumes api:pyroscope-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: lgtm
             app.kubernetes.io/instance: pyroscope
+      toPorts:
+        - ports:
+            - port: "4040"
+              protocol: TCP
     # to entity:kube-apiserver
     #   component:grafana-k8s-monitoring consumes api:specht-labs-kubernetes-api
     - toEntities:
@@ -1400,6 +1419,22 @@ spec:
               protocol: TCP
             - port: "6443"
               protocol: TCP
+    # to component:tempo
+    #   component:grafana-k8s-monitoring consumes api:tempo-otlp
+    #   component:grafana-k8s-monitoring consumes api:tempo-query
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: lgtm
+            app.kubernetes.io/instance: tempo
+      toPorts:
+        - ports:
+            - port: "3200"
+              protocol: TCP
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
     # to fqdn:*.grafana.net
     #   component:grafana-k8s-monitoring depends on component:grafana-cloud
     - toFQDNs:
@@ -1410,89 +1445,8 @@ spec:
               protocol: TCP
             - port: "443"
               protocol: TCP
-    # its own pods
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
-    # to component:argocd
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: argocd
-            app.kubernetes.io/part-of: argocd
-    # to component:backstage
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: backstage
-            app.kubernetes.io/name: backstage
-    # to resource:backstage-db
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: backstage
-            cnpg.io/cluster: backstage-db
-    # to component:bogen-web
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: bogen-web
-            app.kubernetes.io/name: bogen-web
-    # to component:cert-checker
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: cert-checker
-            app.kubernetes.io/instance: cert-checker
-    # to component:cert-manager
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: cert-manager
-            app.kubernetes.io/instance: cert-manager
-    # to component:cilium
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/part-of: cilium
-    # to component:cloudnative-pg
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: cnpg-system
-          matchExpressions:
-            - key: app.kubernetes.io/name
-              operator: In
-              values:
-                - cloudnative-pg
-                - plugin-barman-cloud
-    # to component:cluster-api-operator
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchExpressions:
-            - key: control-plane
-              operator: In
-              values:
-                - controller-manager
-                - caph-controller-manager
     # to component:envoy-gateway
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: envoy-gateway-system
@@ -1502,100 +1456,147 @@ spec:
               values:
                 - gateway-helm
                 - envoy
-    # to resource:shared-gateway
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+      toPorts:
+        - ports:
+            - port: "19001"
+              protocol: TCP
+    # to component:argocd
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.networking.k8s.io/gateway-name: shared
-    # to resource:tailnet-gateway
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+      toPorts:
+        - ports:
+            - port: "5558"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "8082"
+              protocol: TCP
+            - port: "8083"
+              protocol: TCP
+            - port: "8084"
+              protocol: TCP
+    # to component:cert-manager
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.networking.k8s.io/gateway-name: tailnet
-    # to component:external-dns
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+            io.kubernetes.pod.namespace: cert-manager
+            app.kubernetes.io/instance: cert-manager
+      toPorts:
+        - ports:
+            - port: "9402"
+              protocol: TCP
+    # to component:backstage
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: external-dns
-            app.kubernetes.io/instance: external-dns
-    # to component:gibson
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: gibson
-            app.kubernetes.io/name: gibson
-    # to component:grafana-operator
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: grafana-operator
-    # to component:hcloud-ccm
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/instance: hcloud-ccm
-    # to component:hcloud-csi
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-          matchExpressions:
-            - key: app
-              operator: In
-              values:
-                - hcloud-csi
-                - hcloud-csi-controller
-    # to component:hcloud-exporter
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-            app.kubernetes.io/instance: hcloud-exporter
+            io.kubernetes.pod.namespace: backstage
+            app.kubernetes.io/name: backstage
+      toPorts:
+        - ports:
+            - port: "9464"
+              protocol: TCP
     # to component:metrics-server
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
             app.kubernetes.io/instance: metrics-server
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+    # to component:external-dns
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: external-dns
+            app.kubernetes.io/instance: external-dns
+      toPorts:
+        - ports:
+            - port: "7979"
+              protocol: TCP
+    # to component:cert-checker
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cert-checker
+            app.kubernetes.io/instance: cert-checker
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # to component:hcloud-exporter
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/instance: hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9501"
+              protocol: TCP
     # to component:static-pages
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: static-pages
             app.kubernetes.io/instance: static-pages
-    # to component:tailscale
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    # to component:redpanda
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: tailscale
+            io.kubernetes.pod.namespace: redpanda
+            app.kubernetes.io/instance: redpanda
+      toPorts:
+        - ports:
+            - port: "9644"
+              protocol: TCP
     # to component:tka
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: tka-system
             app.kubernetes.io/instance: tka
-    # to component:tunnel-hornberg
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # to resource:backstage-db
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: tunnel-hornberg
-            app.kubernetes.io/name: tunnel-hornberg
+            io.kubernetes.pod.namespace: backstage
+            cnpg.io/cluster: backstage-db
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP
+    # to component:cilium
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/part-of: cilium
+      toPorts:
+        - ports:
+            - port: "9966"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: NotIn
+              values:
+                - hcloud-exporter
     # to entity:host
     #   rule cilium:scrape-nodes
     #   every port: no specht-labs.de/cilium-ports
@@ -1629,17 +1630,6 @@ spec:
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: grafana-operator
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to fqdn:spechtlabs.grafana.net
     #   component:grafana-operator consumes api:grafana-http-api
@@ -1698,17 +1688,6 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: kube-system
             app.kubernetes.io/instance: hcloud-ccm
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to fqdn:api.hetzner.cloud
     #   component:hcloud-ccm consumes api:hetzner-cloud-api
@@ -1792,17 +1771,6 @@ spec:
               values:
                 - hcloud-csi
                 - hcloud-csi-controller
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to fqdn:api.hetzner.cloud
     #   component:hcloud-csi consumes api:hetzner-cloud-api
@@ -1876,14 +1844,8 @@ spec:
     ingress: false
     egress: false
   ingress:
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-            app.kubernetes.io/instance: hcloud-exporter
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -1892,6 +1854,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9501"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+            app.kubernetes.io/instance: hcloud-exporter
   egress:
     # to fqdn:api.hetzner.cloud
     #   component:hcloud-exporter consumes api:hetzner-cloud-api
@@ -1929,8 +1900,7 @@ spec:
     # from component:grafana-k8s-monitoring
     #   component:grafana-k8s-monitoring consumes api:loki-push
     #   component:grafana-k8s-monitoring consumes api:loki-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -1939,6 +1909,14 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "3100"
+              protocol: TCP
+            - port: "8080"
+              protocol: TCP
+            - port: "9150"
+              protocol: TCP
     # from resource:tailnet-gateway
     #   component:loki is exposed through resource:tailnet-gateway
     - fromEndpoints:
@@ -1996,14 +1974,8 @@ spec:
     ingress: false
     egress: false
   ingress:
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: kube-system
-            app.kubernetes.io/instance: metrics-server
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2012,6 +1984,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            app.kubernetes.io/instance: metrics-server
   egress:
     # to entity:kube-apiserver
     #   component:metrics-server consumes api:specht-labs-kubernetes-api
@@ -2059,10 +2040,9 @@ spec:
     egress: false
   ingress:
     # from component:grafana-k8s-monitoring
-    #   component:grafana-k8s-monitoring consumes api:mimir-remote-write
     #   component:grafana-k8s-monitoring consumes api:mimir-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring consumes api:mimir-remote-write
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2071,15 +2051,11 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
-    # from resource:tailnet-gateway
-    #   component:mimir is exposed through resource:tailnet-gateway
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: envoy-gateway-system
-            gateway.networking.k8s.io/gateway-name: tailnet
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+            - port: "9150"
               protocol: TCP
     # from component:tempo
     #   component:tempo consumes api:mimir-remote-write
@@ -2091,12 +2067,42 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
+    # from resource:tailnet-gateway
+    #   component:mimir is exposed through resource:tailnet-gateway
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.networking.k8s.io/gateway-name: tailnet
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # its own pods
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: lgtm
             app.kubernetes.io/instance: mimir
   egress:
+    # to entity:kube-apiserver
+    #   component:mimir consumes api:specht-labs-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "6443"
+              protocol: TCP
+    # to cidr:91.98.221.216/32
+    #   component:mimir consumes api:specht-labs-kubernetes-api
+    - toCIDR:
+        - 91.98.221.216/32
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+            - port: "6443"
+              protocol: TCP
     # to fqdn:hel1.your-objectstorage.com
     #   component:mimir depends on resource:specht-labs-mimir-blocks
     - toFQDNs:
@@ -2141,8 +2147,7 @@ spec:
     # from component:grafana-k8s-monitoring
     #   component:grafana-k8s-monitoring consumes api:pyroscope-push
     #   component:grafana-k8s-monitoring consumes api:pyroscope-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2151,6 +2156,10 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "4040"
+              protocol: TCP
     # from resource:tailnet-gateway
     #   component:pyroscope is exposed through resource:tailnet-gateway
     - fromEndpoints:
@@ -2212,6 +2221,61 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
+  name: allow-component-redpanda
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/redpanda
+    specht-labs.de/cilium-policy: cilium:default/specht-labs
+spec:
+  description: "Redpanda (component:redpanda): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: redpanda
+      app.kubernetes.io/instance: redpanda
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:tempo
+    #   component:tempo consumes api:redpanda-kafka
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: lgtm
+            app.kubernetes.io/instance: tempo
+      toPorts:
+        - ports:
+            - port: "9093"
+              protocol: TCP
+    # from component:grafana-k8s-monitoring
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: NotIn
+              values:
+                - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9644"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: redpanda
+            app.kubernetes.io/instance: redpanda
+  egress:
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: redpanda
+            app.kubernetes.io/instance: redpanda
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
   name: allow-component-static-pages
   labels:
     app.kubernetes.io/managed-by: backstage
@@ -2240,14 +2304,8 @@ spec:
               protocol: TCP
             - port: "8081"
               protocol: TCP
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: static-pages
-            app.kubernetes.io/instance: static-pages
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2256,6 +2314,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "8081"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: static-pages
+            app.kubernetes.io/instance: static-pages
   egress:
     # to component:grafana-k8s-monitoring
     #   component:static-pages consumes api:alloy-otlp
@@ -2329,21 +2396,18 @@ spec:
     ingress: false
     egress: false
   ingress:
+    # from entity:world
+    #   allowed by component:tailscale (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "0"
+              protocol: UDP
     # its own pods
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: tailscale
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to resource:tailnet-gateway
     #   allowed by resource:tailnet-gateway (specht-labs.de/cilium-allow)
@@ -2356,14 +2420,6 @@ spec:
             - port: "10080"
               protocol: TCP
             - port: "10443"
-              protocol: TCP
-    # to fqdn:api.tailscale.com
-    #   component:tailscale consumes api:tailscale-api
-    - toFQDNs:
-        - matchName: api.tailscale.com
-      toPorts:
-        - ports:
-            - port: "443"
               protocol: TCP
     # to entity:kube-apiserver
     #   component:tailscale consumes api:specht-labs-kubernetes-api
@@ -2384,6 +2440,14 @@ spec:
             - port: "443"
               protocol: TCP
             - port: "6443"
+              protocol: TCP
+    # to fqdn:api.tailscale.com
+    #   component:tailscale consumes api:tailscale-api
+    - toFQDNs:
+        - matchName: api.tailscale.com
+      toPorts:
+        - ports:
+            - port: "443"
               protocol: TCP
     # to entity:world
     #   component:tailscale depends on resource:tailnet
@@ -2417,8 +2481,7 @@ spec:
     # from component:grafana-k8s-monitoring
     #   component:grafana-k8s-monitoring consumes api:tempo-otlp
     #   component:grafana-k8s-monitoring consumes api:tempo-query
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2427,6 +2490,14 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "3200"
+              protocol: TCP
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
     # from resource:tailnet-gateway
     #   component:tempo is exposed through resource:tailnet-gateway
     - fromEndpoints:
@@ -2456,6 +2527,16 @@ spec:
       toPorts:
         - ports:
             - port: "8080"
+              protocol: TCP
+    # to component:redpanda
+    #   component:tempo consumes api:redpanda-kafka
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: redpanda
+            app.kubernetes.io/instance: redpanda
+      toPorts:
+        - ports:
+            - port: "9093"
               protocol: TCP
     # to fqdn:hel1.your-objectstorage.com
     #   component:tempo depends on resource:specht-labs-tempo-traces
@@ -2498,14 +2579,8 @@ spec:
     ingress: false
     egress: false
   ingress:
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: tka-system
-            app.kubernetes.io/instance: tka
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2514,6 +2589,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tka-system
+            app.kubernetes.io/instance: tka
   egress:
     # to entity:kube-apiserver
     #   component:tka consumes api:specht-labs-kubernetes-api
@@ -2580,17 +2664,6 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: tunnel-hornberg
             app.kubernetes.io/name: tunnel-hornberg
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # its own pods
     - toEndpoints:
@@ -2627,14 +2700,8 @@ spec:
         - ports:
             - port: "5432"
               protocol: TCP
-    # its own pods
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: backstage
-            cnpg.io/cluster: backstage-db
     # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - fromEndpoints:
         - matchLabels:
             io.kubernetes.pod.namespace: monitoring
@@ -2643,6 +2710,15 @@ spec:
               operator: NotIn
               values:
                 - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: backstage
+            cnpg.io/cluster: backstage-db
     # from component:cloudnative-pg
     #   rule cilium:cnpg-instances
     - fromEndpoints:
@@ -2745,17 +2821,6 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.networking.k8s.io/gateway-name: shared
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to component:bogen-web
     #   component:bogen-web is exposed through resource:shared-gateway
@@ -2767,15 +2832,15 @@ spec:
         - ports:
             - port: "8080"
               protocol: TCP
-    # to component:gibson
-    #   component:gibson is exposed through resource:shared-gateway
+    # to component:tunnel-hornberg
+    #   component:tunnel-hornberg is exposed through resource:shared-gateway
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: gibson
-            app.kubernetes.io/name: gibson
+            io.kubernetes.pod.namespace: tunnel-hornberg
+            app.kubernetes.io/name: tunnel-hornberg
       toPorts:
         - ports:
-            - port: "2222"
+            - port: "8080"
               protocol: TCP
     # to component:static-pages
     #   component:static-pages is exposed through resource:shared-gateway
@@ -2789,15 +2854,15 @@ spec:
               protocol: TCP
             - port: "8081"
               protocol: TCP
-    # to component:tunnel-hornberg
-    #   component:tunnel-hornberg is exposed through resource:shared-gateway
+    # to component:gibson
+    #   component:gibson is exposed through resource:shared-gateway
     - toEndpoints:
         - matchLabels:
-            io.kubernetes.pod.namespace: tunnel-hornberg
-            app.kubernetes.io/name: tunnel-hornberg
+            io.kubernetes.pod.namespace: gibson
+            app.kubernetes.io/name: gibson
       toPorts:
         - ports:
-            - port: "8080"
+            - port: "2222"
               protocol: TCP
     # its own pods
     - toEndpoints:
@@ -2840,17 +2905,6 @@ spec:
         - matchLabels:
             io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.networking.k8s.io/gateway-name: tailnet
-    # from component:grafana-k8s-monitoring
-    #   rule cilium:scrape-pods
-    #   every port: no specht-labs.de/cilium-ports
-    - fromEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: monitoring
-          matchExpressions:
-            - key: app.kubernetes.io/instance
-              operator: NotIn
-              values:
-                - hcloud-exporter
   egress:
     # to component:argocd
     #   component:argocd is exposed through resource:tailnet-gateway
@@ -2872,36 +2926,6 @@ spec:
         - ports:
             - port: "7007"
               protocol: TCP
-    # to component:loki
-    #   component:loki is exposed through resource:tailnet-gateway
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: lgtm
-            app.kubernetes.io/instance: loki
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    # to component:mimir
-    #   component:mimir is exposed through resource:tailnet-gateway
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: lgtm
-            app.kubernetes.io/instance: mimir
-      toPorts:
-        - ports:
-            - port: "8080"
-              protocol: TCP
-    # to component:pyroscope
-    #   component:pyroscope is exposed through resource:tailnet-gateway
-    - toEndpoints:
-        - matchLabels:
-            io.kubernetes.pod.namespace: lgtm
-            app.kubernetes.io/instance: pyroscope
-      toPorts:
-        - ports:
-            - port: "4040"
-              protocol: TCP
     # to component:tempo
     #   component:tempo is exposed through resource:tailnet-gateway
     - toEndpoints:
@@ -2914,6 +2938,36 @@ spec:
               protocol: TCP
             - port: "4318"
               protocol: TCP
+            - port: "8080"
+              protocol: TCP
+    # to component:pyroscope
+    #   component:pyroscope is exposed through resource:tailnet-gateway
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: lgtm
+            app.kubernetes.io/instance: pyroscope
+      toPorts:
+        - ports:
+            - port: "4040"
+              protocol: TCP
+    # to component:mimir
+    #   component:mimir is exposed through resource:tailnet-gateway
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: lgtm
+            app.kubernetes.io/instance: mimir
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # to component:loki
+    #   component:loki is exposed through resource:tailnet-gateway
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: lgtm
+            app.kubernetes.io/instance: loki
+      toPorts:
+        - ports:
             - port: "8080"
               protocol: TCP
     # its own pods
