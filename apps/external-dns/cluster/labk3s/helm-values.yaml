@@ -17,9 +17,16 @@ sources:
 extraArgs:
   - --service-type-filter=LoadBalancer
 
-# lab.specht-labs.de and below, nothing else in the zone.
+# The zone, not lab.specht-labs.de: the Cloudflare provider matches zones
+# against the domain filter, and a filter of lab.specht-labs.de matches no
+# zone, so every record was skipped (only a debug log said so). This also
+# keeps it out of gold-specht.de, which the token can edit too. What it
+# publishes stays lab.*: it reads only the annotations on labk3s's
+# LoadBalancer Services (the lab Gateway's), and the TXT registry lets it
+# change only records it owns (owner labk3s; specht-labs's are
+# specht-labs-v2, the hand-made wildcards have no owner).
 domainFilters:
-  - lab.specht-labs.de
+  - specht-labs.de
 
 # Never delete, as on specht-labs; still updates a record whose address changed.
 policy: upsert-only
