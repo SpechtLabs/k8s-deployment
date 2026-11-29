@@ -9,3 +9,33 @@ helmCharts:
     releaseName: mimir
     namespace: lgtm
     valuesFile: helm-values.yaml
+
+# Pod label name, unique per system. The rollout-operator finds a StatefulSet's
+# pods by this label alone (pkg/controller: name=<template label>), and the
+# Mimir, Loki and Tempo charts all label their zone-a ingesters
+# name=ingester-zone-a: on 2026-11-18 the operator evicted the other systems'
+# pods to its own revision, in a loop. Loki keeps ingester-zone-a (name is in
+# its StatefulSet selector, which can't change); Mimir and Tempo select by zone,
+# so only their pod template changes. Nothing else selects on name.
+patches:
+  - target:
+      kind: StatefulSet
+      name: mimir-ingester-zone-a
+    patch: |-
+      - op: replace
+        path: /spec/template/metadata/labels/name
+        value: mimir-ingester-zone-a
+  - target:
+      kind: StatefulSet
+      name: mimir-ingester-zone-b
+    patch: |-
+      - op: replace
+        path: /spec/template/metadata/labels/name
+        value: mimir-ingester-zone-b
+  - target:
+      kind: StatefulSet
+      name: mimir-ingester-zone-c
+    patch: |-
+      - op: replace
+        path: /spec/template/metadata/labels/name
+        value: mimir-ingester-zone-c
