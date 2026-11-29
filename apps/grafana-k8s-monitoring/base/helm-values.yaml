@@ -136,6 +136,15 @@ profiling:
   # the feature takes no explicit `destinations` list.
   ebpf:
     enabled: true
+# Every Alloy collector: no usage reports to stats.grafana.org (the Alloy
+# chart's --disable-reporting). Nothing here should phone home, and the
+# Cilium default deny only allows what the catalog lists; audit mode showed
+# each Alloy pod reaching it about every 6h.
+collectorCommon:
+  alloy:
+    alloy:
+      enableReporting: false
+
 collectors:
   alloy-metrics:
     presets:
