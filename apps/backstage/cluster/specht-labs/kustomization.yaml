@@ -8,7 +8,7 @@ resources:
   - postgres-backup.yaml
   # CNPG's exporter (:9187), scraped by Alloy.
   - postgres-podmonitor.yaml
-  - lab-argocd-egress.yaml
+  - lab-gateway-egress.yaml
 
 configMapGenerator:
   - name: backstage-app-config-cluster

@@ -1,0 +1,27 @@
+# labk3s's apps, reached over the tailnet: a Tailscale egress proxy
+# (tag:backstage) to svc:lab-gateway, labk3s's one entry point for
+# *.lab.specht-labs.de (its Envoy Gateway). The tailnet policy in
+# SpechtLabs/homelab grants tag:backstage tcp:443 there because Backstage
+# consumes api:argocd-labk3s-api. The proxy finds the Service's address in its
+# netmap's DNS records, which it only gets with that grant. The operator
+# rewrites externalName to its proxy; the Argo app ignores that field.
+#
+# Callers connect here and name the app in the Host header: Node takes the TLS
+# server name from it, so the Gateway's SNI routing and certificate check work
+# as for argo.lab.specht-labs.de itself (app-config.cluster.yaml,
+# /argocd/labk3s). It replaced lab-argocd (to svc:labk3s-argocd-api) on
+# 2026-11-29.
+apiVersion: v1
+kind: Service
+metadata:
+  name: lab-gateway
+  annotations:
+    tailscale.com/tailnet-fqdn: lab-gateway.sphinx-map.ts.net
+    tailscale.com/tags: tag:backstage
+spec:
+  type: ExternalName
+  externalName: placeholder # overwritten by the Tailscale operator
+  ports:
+    - name: https
+      port: 443
+      protocol: TCP

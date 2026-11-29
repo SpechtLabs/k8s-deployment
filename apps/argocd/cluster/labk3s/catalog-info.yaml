@@ -22,7 +22,7 @@ metadata:
     # The application controller's scrape annotation (controller-metrics.patch.yaml).
     specht-labs.de/cilium-metrics-ports: tcp:8082
   title: Argo CD (labk3s)
-  description: Syncs every app in argo-apps/labk3s to the labk3s cluster. Its UI is https://argo.lab.specht-labs.de behind the lab Gateway (svc:lab-gateway, tailnet only); Backstage reads its API through svc:labk3s-argocd-api.
+  description: Syncs every app in argo-apps/labk3s to the labk3s cluster. Its UI is https://argo.lab.specht-labs.de behind the lab Gateway (svc:lab-gateway, tailnet only); Backstage reads its API through the same Gateway.
   tags: [gitops]
   links:
     - url: https://argo.lab.specht-labs.de
@@ -66,11 +66,11 @@ metadata:
   title: Argo CD API (labk3s)
   description: Argo CD's REST API on labk3s.
   annotations:
-    # Where tailnet consumers reach it; Backstage renders the tailnet policy's
-    # grants from these (SpechtLabs/homelab tailscale/policy/).
-    # svc:labk3s-argocd-api is argocd-server-tailnet-svc, on the
-    # tailnet-ingress ProxyGroup.
-    specht-labs.de/tailnet-dst: svc:labk3s-argocd-api
+    # Where tailnet consumers reach it: the lab Gateway, svc:lab-gateway,
+    # https://argo.lab.specht-labs.de (TLS passed through to argocd-server).
+    # Backstage renders the tailnet policy's grants from these: Backstage's
+    # egress proxy (tag:backstage) on specht-labs consumes it.
+    specht-labs.de/tailnet-dst: svc:lab-gateway
     specht-labs.de/tailnet-ports: tcp:443
   tags: [gitops, rest]
   links:

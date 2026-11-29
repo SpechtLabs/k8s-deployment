@@ -102,15 +102,20 @@ proxy:
       # it. A Cookie header it would show to every signed-in user.
       headers:
         Authorization: Bearer ${ARGOCD_AUTH_TOKEN}
-    # The labk3s ArgoCD, over the tailnet (lab-argocd-egress.yaml); labk3s
-    # entities select it with argocd/proxy-url: /argocd/labk3s. argocd-server
-    # there terminates TLS with a self-signed certificate; the hop runs
-    # inside WireGuard. Token: the labk3s `backstage` account (read-only).
+    # The labk3s ArgoCD, https://argo.lab.specht-labs.de, over the tailnet
+    # through the lab Gateway (lab-gateway-egress.yaml); labk3s entities
+    # select it with argocd/proxy-url: /argocd/labk3s. The request goes to the
+    # egress Service with host argo.lab.specht-labs.de: Node takes the TLS
+    # server name from the Host header, so the Gateway routes it by SNI and
+    # argocd-server's Let's Encrypt certificate verifies (changeOrigin would
+    # replace the host with the Service's name). Token: the labk3s
+    # `backstage` account (read-only).
     '/argocd/labk3s':
-      target: https://lab-argocd.backstage.svc.cluster.local/api/v1/
-      changeOrigin: true
-      secure: false
+      target: https://lab-gateway.backstage.svc.cluster.local/api/v1/
+      changeOrigin: false
+      secure: true
       headers:
+        host: argo.lab.specht-labs.de
         Authorization: Bearer ${ARGOCD_LABK3S_TOKEN}
     '/opencost':
       target: http://grafana-k8s-monitoring-opencost.monitoring.svc.cluster.local:9003
