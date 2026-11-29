@@ -10,10 +10,16 @@ metadata:
     # specht-labs, where the same selectors would match the wrong pods.
     argocd/app-name: cilium
     argocd/proxy-url: /argocd/labk3s
+    # The shared Cilium docs (policy model, observability, runbooks) cover both
+    # clusters; labk3s's own choices are in the labk3s system's docs (link).
+    backstage.io/techdocs-ref: url:https://github.com/SpechtLabs/k8s-deployment/tree/main/docs/cilium
   title: Cilium (labk3s)
-  description: labk3s's CNI. VXLAN between the nodes' tailnet addresses; no kube-proxy replacement, no Envoy (the Pi 4 kernel's 39-bit address space breaks it).
+  description: labk3s's CNI, with the same metrics as specht-labs. VXLAN between the nodes' tailnet addresses; no kube-proxy replacement, no Envoy (the Pi 4 kernel's 39-bit address space breaks it).
   tags: [networking]
   links:
+    - url: https://backstage.k8s.specht-labs.de/docs/default/system/labk3s/explanation/cilium/
+      title: Cilium on labk3s (why CNI-only, cutover, gotchas)
+      icon: docs
     - url: https://docs.cilium.io
       title: Cilium docs
       icon: docs
