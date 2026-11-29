@@ -50,7 +50,7 @@ distributor:
     limits:
       memory: 384Mi
 querier:
-  replicas: 2
+  replicas: 3
   topologySpreadConstraints: *spreadRegion
   resources:
     requests:
@@ -202,8 +202,14 @@ mimir:
     # workers: queries of 1-50 series sat up to 9s in the scheduler queue (p99
     # 8.8s) while the queriers idled at ~0.25 cores. No query here is big enough
     # to gain from sharding; off, and twice the workers.
+    # 2026-11-29 03:00: 32 workers saturated again (16/16 in flight per querier,
+    # oldest ~20s, ~0.07 cores each): the SLO plugin's 28d sum_over_time queries
+    # wait on store-gateway reads from object storage (no memcached caches here),
+    # and the Cilium and Backstage SLOs added that night pushed the top-of-hour
+    # burst past it. 15-30% of queries sat 30s in the queue and were cancelled
+    # (499). Workers are I/O-bound and cost ~2MB each: 3 x 48.
     querier:
-      max_concurrent: 16
+      max_concurrent: 48
     limits:
       query_sharding_total_shards: 0
     # Classic architecture: no Kafka ingest-storage (see kafka.enabled: false above).
