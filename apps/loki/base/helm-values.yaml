@@ -22,6 +22,12 @@ global:
 loki:
   auth_enabled: true               # multi-tenant; tenant set by X-Scope-OrgID
 
+  # Instant metric queries (count_over_time and friends: what the Grafana alert
+  # rules run) are cached too, in the results cache (resultsCache below).
+  structuredConfig:
+    query_range:
+      cache_instant_metric_results: true
+
   commonConfig:
     replication_factor: 3        # zone-aware RF3, one replica per region
 
@@ -214,12 +220,34 @@ bloomBuilder:
 patternIngester:
   enabled: false
 
-# memcached caches default to multi-GB allocations that won't fit a cx23. Off
-# for v1; revisit if query latency warrants it.
+# memcached caches, one replica each (the chart's defaults are 8Gi and 1Gi).
+# Off until 2026-11-29; then ~740 instant queries a day (Grafana alert rules,
+# every 2-5 minutes over the same windows) and ~170 range queries (Explore,
+# dashboards, p90 9s) all read chunks from object storage through the queriers.
+# results-cache: query-frontend results, including instant metric queries
+# (cache_instant_metric_results below). chunks-cache: chunk bytes for the
+# queriers. A lost cache pod only slows queries. Memory: allocatedMemory x 1.2
+# requested and limited per pod (the chart's sizing), plus the exporter.
+# Traffic stays inside app.kubernetes.io/instance=loki, which the Cilium policy
+# allows between Loki's own pods.
+memcachedExporter:
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 96Mi
 chunksCache:
-  enabled: false
+  enabled: true
+  allocatedMemory: 256
+  allocatedCPU: 25m
+  # The chart's default batch writes back up to 500MB of chunks in memory.
+  writebackSizeLimit: 64MB
 resultsCache:
-  enabled: false
+  enabled: true
+  allocatedMemory: 128
+  allocatedCPU: 25m
+  writebackSizeLimit: 32MB
 
 lokiCanary:
   enabled: false

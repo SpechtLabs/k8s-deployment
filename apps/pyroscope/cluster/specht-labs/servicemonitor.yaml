@@ -2,6 +2,12 @@
 # is left disabled in helm-values; this explicit object selects the pyroscope
 # Service on its http2 port at /metrics. The grafana-k8s-monitoring alloy-metrics
 # collector discovers it and ships Pyroscope's metrics to the self-hosted Mimir.
+#
+# - pyroscope-headless carries the same labels as pyroscope; dropped by name, or
+#   the pod is scraped twice.
+# - job is <namespace>/pyroscope (monolithic: one binary runs every component),
+#   the convention the mixin dashboards in components/grafana-dashboards/lgtm
+#   are rewritten to (hack/gen-lgtm-dashboards.py).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -20,3 +26,10 @@ spec:
     - port: http2
       path: /metrics
       scheme: http
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_service_name]
+          regex: .+-headless
+          action: drop
+        - sourceLabels: [__meta_kubernetes_namespace]
+          replacement: $1/pyroscope
+          targetLabel: job

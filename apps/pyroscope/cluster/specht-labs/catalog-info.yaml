@@ -12,6 +12,7 @@ metadata:
     backstage.io/kubernetes-label-selector: app.kubernetes.io/instance=pyroscope
     specht-labs.de/cilium-ports: tcp:4040
     specht-labs.de/cilium-metrics-ports: tcp:4040
+    grafana/dashboard-selector: "tags @> 'pyroscope'"
   tags: [observability, profiles]
   links:
     - url: https://grafana.com/oss/pyroscope/

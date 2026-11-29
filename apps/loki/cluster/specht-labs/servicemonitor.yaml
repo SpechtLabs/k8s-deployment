@@ -3,6 +3,14 @@
 # does not satisfy, so it never renders; this explicit object always does. The
 # grafana-k8s-monitoring alloy-metrics collector (prometheusOperatorObjects)
 # discovers it and ships Loki's metrics to the self-hosted Mimir.
+#
+# - Headless Services carry prometheus.io/service-monitor=false; without that
+#   filter every pod was scraped twice (once per Service), ~10k duplicate series.
+# - job is <namespace>/loki-<component>, or <namespace>/loki-<name> for the
+#   zone-aware ingesters (pod label name=ingester-zone-a). That is the mixin's
+#   <namespace>/<component> convention, prefixed because Mimir and Tempo run the
+#   same component names in lgtm (hack/gen-lgtm-dashboards.py adds the prefix to
+#   the dashboards).
 apiVersion: monitoring.coreos.com/v1
 kind: ServiceMonitor
 metadata:
@@ -16,7 +24,22 @@ spec:
     matchLabels:
       app.kubernetes.io/instance: loki
       app.kubernetes.io/name: loki
+    matchExpressions:
+      - key: prometheus.io/service-monitor
+        operator: NotIn
+        values: ["false"]
   endpoints:
     - port: http-metrics
       path: /metrics
       scheme: http
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_namespace, __meta_kubernetes_service_label_app_kubernetes_io_component]
+          separator: /
+          regex: (.+)/(.+)
+          replacement: $1/loki-$2
+          targetLabel: job
+        - sourceLabels: [__meta_kubernetes_namespace, __meta_kubernetes_pod_label_name]
+          separator: /
+          regex: (.+)/(.+)
+          replacement: $1/loki-$2
+          targetLabel: job

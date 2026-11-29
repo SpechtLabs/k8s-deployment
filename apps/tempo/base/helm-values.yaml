@@ -231,8 +231,19 @@ minio:
 # kustomize+helm directly. grafanaAgent stays off (no deprecated CRs). The
 # grafana-k8s-monitoring alloy-metrics collector scrapes these into the
 # self-hosted Mimir (prometheusOperatorObjects).
+#
+# Job names: the chart sets job=<namespace>/<component> (lgtm/ingester), and
+# Mimir's ServiceMonitors produce exactly the same jobs in the shared lgtm
+# namespace. Prefixed with tempo- so the Mimir and Tempo mixin dashboards
+# (components/grafana-dashboards/lgtm, hack/gen-lgtm-dashboards.py) each see
+# only their own pods.
 metaMonitoring:
   serviceMonitor:
     enabled: true
+    relabelings:
+      - sourceLabels: [job]
+        regex: ([^/]+)/(.+)
+        replacement: $1/tempo-$2
+        targetLabel: job
   grafanaAgent:
     enabled: false
