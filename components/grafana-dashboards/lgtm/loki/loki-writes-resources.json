@@ -1,18 +1,10 @@
 {
-  "__requires": [
-    {
-      "id": "grafana",
-      "name": "Grafana",
-      "type": "grafana",
-      "version": "8.0.0"
-    }
-  ],
   "annotations": {
     "list": []
   },
   "editable": true,
   "gnetId": null,
-  "graphTooltip": 1,
+  "graphTooltip": 0,
   "hideControls": false,
   "links": [
     {
@@ -21,14 +13,14 @@
       "includeVars": true,
       "keepTime": true,
       "tags": [
-        "mimir"
+        "loki"
       ],
       "targetBlank": false,
-      "title": "Mimir dashboards",
+      "title": "Loki Dashboards",
       "type": "dashboards"
     }
   ],
-  "refresh": "5m",
+  "refresh": "10s",
   "rows": [
     {
       "collapse": false,
@@ -40,7 +32,7 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 0,
+                "fillOpacity": 10,
                 "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
@@ -50,7 +42,6 @@
                   "mode": "none"
                 }
               },
-              "min": 0,
               "thresholds": {
                 "mode": "absolute",
                 "steps": []
@@ -74,12 +65,6 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 0
-                  },
-                  {
-                    "id": "custom.lineStyle",
-                    "value": {
-                      "fill": "dash"
-                    }
                   }
                 ]
               },
@@ -99,12 +84,6 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 0
-                  },
-                  {
-                    "id": "custom.lineStyle",
-                    "value": {
-                      "fill": "dash"
-                    }
                   }
                 ]
               }
@@ -117,32 +96,35 @@
               "showLegend": true
             },
             "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+              "mode": "single",
+              "sort": "none"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\"}[$__rate_interval]))",
+              "expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", pod=~\"loki-.*\"}[$__rate_interval]))",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
             },
             {
-              "expr": "min(kube_pod_container_resource_limits{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",resource=\"cpu\"})",
+              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", resource=\"cpu\", pod=~\"loki-.*\"} > 0)",
               "format": "time_series",
-              "legendFormat": "limit",
+              "legendFormat": "request",
               "legendLink": null
             },
             {
-              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",resource=\"cpu\"})",
+              "expr": "min(container_spec_cpu_quota{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", pod=~\"loki-.*\"} / container_spec_cpu_period{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", pod=~\"loki-.*\"})",
               "format": "time_series",
-              "legendFormat": "request",
+              "legendFormat": "limit",
               "legendLink": null
             }
           ],
           "title": "CPU",
+          "tooltip": {
+            "sort": 2
+          },
           "type": "timeseries"
         },
         {
@@ -151,7 +133,7 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 0,
+                "fillOpacity": 10,
                 "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
@@ -161,7 +143,6 @@
                   "mode": "none"
                 }
               },
-              "min": 0,
               "thresholds": {
                 "mode": "absolute",
                 "steps": []
@@ -185,12 +166,6 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 0
-                  },
-                  {
-                    "id": "custom.lineStyle",
-                    "value": {
-                      "fill": "dash"
-                    }
                   }
                 ]
               },
@@ -210,39 +185,6 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 0
-                  },
-                  {
-                    "id": "custom.lineStyle",
-                    "value": {
-                      "fill": "dash"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byRegexp",
-                  "options": "/.+ - oomkilled/"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "fixedColor": "#E24D42",
-                      "mode": "fixed"
-                    }
-                  },
-                  {
-                    "id": "custom.axisPlacement",
-                    "value": "hidden"
-                  },
-                  {
-                    "id": "custom.drawStyle",
-                    "value": "points"
-                  },
-                  {
-                    "id": "unit",
-                    "value": "none"
                   }
                 ]
               }
@@ -255,38 +197,35 @@
               "showLegend": true
             },
             "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+              "mode": "single",
+              "sort": "none"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "max by(pod) (container_memory_working_set_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\"})",
+              "expr": "max by(pod) (container_memory_working_set_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", pod=~\"loki-.*\"})",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
             },
             {
-              "expr": "min(container_spec_memory_limit_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\"} > 0)",
-              "format": "time_series",
-              "legendFormat": "limit",
-              "legendLink": null
-            },
-            {
-              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",resource=\"memory\"})",
+              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", resource=\"memory\", pod=~\"loki-.*\"} > 0)",
               "format": "time_series",
               "legendFormat": "request",
               "legendLink": null
             },
             {
-              "expr": "group by (pod, reason) (\n  kube_pod_container_status_last_terminated_reason{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",reason=\"OOMKilled\"}\n  unless\n  # Note, this leg offsets by the \"$__interval\" to find the first occurrence of OOMKilled in the gauge.\n  (kube_pod_container_status_last_terminated_reason{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",reason=\"OOMKilled\"} offset $__interval == bool 0)\n) != 0\n",
+              "expr": "min(container_spec_memory_limit_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"distributor\", pod=~\"loki-.*\"} > 0)",
               "format": "time_series",
-              "legendFormat": "{{pod}} - oomkilled",
+              "legendFormat": "limit",
               "legendLink": null
             }
           ],
           "title": "Memory (workingset)",
+          "tooltip": {
+            "sort": 2
+          },
           "type": "timeseries"
         },
         {
@@ -295,7 +234,7 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 0,
+                "fillOpacity": 10,
                 "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
@@ -305,7 +244,6 @@
                   "mode": "none"
                 }
               },
-              "min": 0,
               "thresholds": {
                 "mode": "absolute",
                 "steps": []
@@ -321,29 +259,44 @@
               "showLegend": true
             },
             "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+              "mode": "single",
+              "sort": "none"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "sum by(pod) (go_memstats_heap_inuse_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\"})",
+              "expr": "sum by(pod) (go_memstats_heap_inuse_bytes{cluster=~\"$cluster\", job=~\"($namespace)/loki-distributor\"})",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
           "title": "Memory (go heap inuse)",
+          "tooltip": {
+            "sort": 2
+          },
           "type": "timeseries"
-        },
+        }
+      ],
+      "repeat": null,
+      "repeatIteration": null,
+      "repeatRowId": null,
+      "showTitle": true,
+      "title": "Distributor",
+      "titleSize": "h6"
+    },
+    {
+      "collapse": false,
+      "height": "250px",
+      "panels": [
         {
           "datasource": "$datasource",
           "fieldConfig": {
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 0,
+                "fillOpacity": 10,
                 "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
@@ -353,7 +306,157 @@
                   "mode": "none"
                 }
               },
-              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "short"
+            },
+            "overrides": []
+          },
+          "id": 4,
+          "links": [],
+          "options": {
+            "legend": {
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "span": 1,
+          "targets": [
+            {
+              "expr": "sum by(pod) (loki_ingester_memory_streams{cluster=~\"$cluster\", job=~\"($namespace)/loki-(.*ingester.*)\"})",
+              "format": "time_series",
+              "legendFormat": "{{pod}}",
+              "legendLink": null
+            }
+          ],
+          "title": "In-memory streams",
+          "tooltip": {
+            "sort": 2
+          },
+          "type": "timeseries"
+        },
+        {
+          "datasource": "$datasource",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "pointSize": 5,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "short"
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "request"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "#FFC000",
+                      "mode": "fixed"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  }
+                ]
+              },
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "limit"
+                },
+                "properties": [
+                  {
+                    "id": "color",
+                    "value": {
+                      "fixedColor": "#E02F44",
+                      "mode": "fixed"
+                    }
+                  },
+                  {
+                    "id": "custom.fillOpacity",
+                    "value": 0
+                  }
+                ]
+              }
+            ]
+          },
+          "id": 5,
+          "links": [],
+          "options": {
+            "legend": {
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "single",
+              "sort": "none"
+            }
+          },
+          "span": 1,
+          "targets": [
+            {
+              "expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", pod=~\"loki-.*\"}[$__rate_interval]))",
+              "format": "time_series",
+              "legendFormat": "{{pod}}",
+              "legendLink": null
+            },
+            {
+              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", resource=\"cpu\", pod=~\"loki-.*\"} > 0)",
+              "format": "time_series",
+              "legendFormat": "request",
+              "legendLink": null
+            },
+            {
+              "expr": "min(container_spec_cpu_quota{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", pod=~\"loki-.*\"} / container_spec_cpu_period{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", pod=~\"loki-.*\"})",
+              "format": "time_series",
+              "legendFormat": "limit",
+              "legendLink": null
+            }
+          ],
+          "title": "CPU",
+          "tooltip": {
+            "sort": 2
+          },
+          "type": "timeseries"
+        },
+        {
+          "datasource": "$datasource",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 10,
+                "lineWidth": 1,
+                "pointSize": 5,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
               "thresholds": {
                 "mode": "absolute",
                 "steps": []
@@ -377,12 +480,6 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 0
-                  },
-                  {
-                    "id": "custom.lineStyle",
-                    "value": {
-                      "fill": "dash"
-                    }
                   }
                 ]
               },
@@ -402,136 +499,10 @@
                   {
                     "id": "custom.fillOpacity",
                     "value": 0
-                  },
-                  {
-                    "id": "custom.lineStyle",
-                    "value": {
-                      "fill": "dash"
-                    }
                   }
                 ]
               }
             ]
-          },
-          "id": 4,
-          "links": [],
-          "options": {
-            "legend": {
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "span": 3,
-          "targets": [
-            {
-              "expr": "max by(pod) (kubelet_container_log_filesystem_used_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\"})",
-              "format": "time_series",
-              "legendFormat": "{{pod}}",
-              "legendLink": null
-            },
-            {
-              "expr": "min(kube_pod_container_resource_limits{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",resource=\"ephemeral_storage\"})",
-              "format": "time_series",
-              "legendFormat": "limit",
-              "legendLink": null
-            },
-            {
-              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"compactor\",resource=\"ephemeral_storage\"})",
-              "format": "time_series",
-              "legendFormat": "request",
-              "legendLink": null
-            }
-          ],
-          "title": "Ephemeral Storage (log fs)",
-          "type": "timeseries"
-        }
-      ],
-      "repeat": null,
-      "repeatIteration": null,
-      "repeatRowId": null,
-      "showTitle": true,
-      "title": "Compactor resources",
-      "titleSize": "h6"
-    },
-    {
-      "collapse": false,
-      "height": "250px",
-      "panels": [
-        {
-          "datasource": "$datasource",
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
-                "pointSize": 5,
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "min": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": []
-              },
-              "unit": "Bps"
-            },
-            "overrides": []
-          },
-          "id": 5,
-          "links": [],
-          "options": {
-            "legend": {
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "span": 6,
-          "targets": [
-            {
-              "expr": "sum by(pod) (rate(container_network_receive_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?compactor.*\"}[$__rate_interval]))",
-              "format": "time_series",
-              "legendFormat": "{{pod}}",
-              "legendLink": null
-            }
-          ],
-          "title": "Receive bandwidth",
-          "type": "timeseries"
-        },
-        {
-          "datasource": "$datasource",
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
-                "pointSize": 5,
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "min": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": []
-              },
-              "unit": "Bps"
-            },
-            "overrides": []
           },
           "id": 6,
           "links": [],
@@ -540,56 +511,58 @@
               "showLegend": true
             },
             "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+              "mode": "single",
+              "sort": "none"
             }
           },
-          "span": 6,
+          "span": 1,
           "targets": [
             {
-              "expr": "sum by(pod) (rate(container_network_transmit_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?compactor.*\"}[$__rate_interval]))",
+              "expr": "max by(pod) (container_memory_working_set_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", pod=~\"loki-.*\"})",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
+            },
+            {
+              "expr": "min(kube_pod_container_resource_requests{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", resource=\"memory\", pod=~\"loki-.*\"} > 0)",
+              "format": "time_series",
+              "legendFormat": "request",
+              "legendLink": null
+            },
+            {
+              "expr": "min(container_spec_memory_limit_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", container=~\"ingester|partition-ingester\", pod=~\"loki-.*\"} > 0)",
+              "format": "time_series",
+              "legendFormat": "limit",
+              "legendLink": null
             }
           ],
-          "title": "Transmit bandwidth",
+          "title": "Memory (workingset)",
+          "tooltip": {
+            "sort": 2
+          },
           "type": "timeseries"
-        }
-      ],
-      "repeat": null,
-      "repeatIteration": null,
-      "repeatRowId": null,
-      "showTitle": true,
-      "title": "Network",
-      "titleSize": "h6"
-    },
-    {
-      "collapse": false,
-      "height": "250px",
-      "panels": [
+        },
         {
           "datasource": "$datasource",
           "fieldConfig": {
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
+                "fillOpacity": 10,
+                "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "normal"
+                  "mode": "none"
                 }
               },
-              "min": 0,
               "thresholds": {
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "Bps"
+              "unit": "bytes"
             },
             "overrides": []
           },
@@ -600,20 +573,23 @@
               "showLegend": true
             },
             "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+              "mode": "single",
+              "sort": "none"
             }
           },
-          "span": 4,
+          "span": 1,
           "targets": [
             {
-              "expr": "sum by(instance, pod, device) (\n  rate(\n    node_disk_written_bytes_total[$__rate_interval]\n  )\n)\n+\nignoring(pod) group_right() (\n  label_replace(\n    count by(\n      instance,\n      pod,\n      device\n    )\n    (\n      container_fs_writes_bytes_total{\n        cluster=~\"$cluster\", namespace=~\"$namespace\",\n        container=~\"compactor\",\n        device!~\".*sda.*\"\n      }\n    ),\n    \"device\",\n    \"$1\",\n    \"device\",\n    \"/dev/(.*)\"\n  ) * 0\n)\n\n",
+              "expr": "sum by(pod) (go_memstats_heap_inuse_bytes{cluster=~\"$cluster\", job=~\"($namespace)/loki-(.*ingester.*)\"})",
               "format": "time_series",
-              "legendFormat": "{{pod}} - {{device}}",
+              "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Disk writes",
+          "title": "Memory (go heap inuse)",
+          "tooltip": {
+            "sort": 2
+          },
           "type": "timeseries"
         },
         {
@@ -622,58 +598,7 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
-                "pointSize": 5,
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "min": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": []
-              },
-              "unit": "Bps"
-            },
-            "overrides": []
-          },
-          "id": 8,
-          "links": [],
-          "options": {
-            "legend": {
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "span": 4,
-          "targets": [
-            {
-              "expr": "sum by(instance, pod, device) (\n  rate(\n    node_disk_read_bytes_total[$__rate_interval]\n  )\n) + ignoring(pod) group_right() (\n  label_replace(\n    count by(\n      instance,\n      pod,\n      device\n    )\n    (\n      container_fs_writes_bytes_total{\n        cluster=~\"$cluster\", namespace=~\"$namespace\",\n        container=~\"compactor\",\n        device!~\".*sda.*\"\n      }\n    ),\n    \"device\",\n    \"$1\",\n    \"device\",\n    \"/dev/(.*)\"\n  ) * 0\n)\n\n",
-              "format": "time_series",
-              "legendFormat": "{{pod}} - {{device}}",
-              "legendLink": null
-            }
-          ],
-          "title": "Disk reads",
-          "type": "timeseries"
-        },
-        {
-          "datasource": "$datasource",
-          "fieldConfig": {
-            "custom": {
-              "fillOpacity": 0
-            },
-            "defaults": {
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 1,
+                "fillOpacity": 10,
                 "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
@@ -683,7 +608,6 @@
                   "mode": "none"
                 }
               },
-              "min": 0,
               "thresholds": {
                 "mode": "absolute",
                 "steps": []
@@ -692,27 +616,27 @@
             },
             "overrides": []
           },
-          "id": 9,
+          "id": 10,
           "links": [],
           "options": {
             "legend": {
               "showLegend": true
             },
             "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
+              "mode": "single",
+              "sort": "none"
             }
           },
-          "span": 4,
+          "span": 1,
           "targets": [
             {
-              "expr": "max by(persistentvolumeclaim) (\n  kubelet_volume_stats_used_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(compactor).*\"} /\n  kubelet_volume_stats_capacity_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(compactor).*\"}\n)\n",
+              "expr": "max by(persistentvolumeclaim) (kubelet_volume_stats_used_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(.*ingester.*).*\"} / kubelet_volume_stats_capacity_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(.*ingester.*).*\"})",
               "format": "time_series",
               "legendFormat": "{{persistentvolumeclaim}}",
               "legendLink": null
             }
           ],
-          "title": "Disk space utilization",
+          "title": "Disk Space Utilization",
           "type": "timeseries"
         }
       ],
@@ -720,14 +644,14 @@
       "repeatIteration": null,
       "repeatRowId": null,
       "showTitle": true,
-      "title": "Disk",
+      "title": "Ingester",
       "titleSize": "h6"
     }
   ],
   "schemaVersion": 14,
   "style": "dark",
   "tags": [
-    "mimir"
+    "loki"
   ],
   "templating": {
     "list": [
@@ -747,7 +671,7 @@
         "type": "datasource"
       },
       {
-        "allValue": ".+",
+        "allValue": null,
         "current": {
           "selected": true,
           "text": "specht-labs",
@@ -755,15 +679,15 @@
         },
         "datasource": "$datasource",
         "hide": 0,
-        "includeAll": true,
+        "includeAll": false,
         "label": "cluster",
-        "multi": true,
+        "multi": false,
         "name": "cluster",
         "options": [],
-        "query": "label_values(cortex_build_info, cluster)",
+        "query": "label_values(loki_build_info, cluster)",
         "refresh": 1,
         "regex": "",
-        "sort": 1,
+        "sort": 2,
         "tagValuesQuery": "",
         "tags": [],
         "tagsQuery": "",
@@ -771,7 +695,7 @@
         "useTags": false
       },
       {
-        "allValue": ".+",
+        "allValue": null,
         "current": {
           "selected": true,
           "text": "lgtm",
@@ -781,13 +705,13 @@
         "hide": 0,
         "includeAll": false,
         "label": "namespace",
-        "multi": true,
+        "multi": false,
         "name": "namespace",
         "options": [],
-        "query": "label_values(cortex_build_info{cluster=~\"$cluster\"}, namespace)",
+        "query": "label_values(loki_build_info{cluster=~\"$cluster\"}, namespace)",
         "refresh": 1,
         "regex": "",
-        "sort": 1,
+        "sort": 2,
         "tagValuesQuery": "",
         "tags": [],
         "tagsQuery": "",
@@ -826,7 +750,8 @@
     ]
   },
   "timezone": "utc",
-  "title": "Mimir / Compactor resources",
-  "uid": "09a5c49e9cdb2f2b24c6d184574a07fd",
-  "version": 0
+  "title": "Loki / Writes Resources",
+  "uid": "writes-resources",
+  "version": 0,
+  "panels": []
 }

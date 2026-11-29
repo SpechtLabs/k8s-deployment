@@ -15,7 +15,8 @@
 #     └─ Kubernetes Platform  — cluster add-ons (argocd, cert-manager)
 #         └─ Envoy Gateway    — ingress / networking
 #     └─ Observability        — the LGTM stack in lgtm on specht-labs
-#         └─ Mimir            — Mimir mixin dashboards
+#         └─ Mimir, Loki, Tempo, Pyroscope — one folder each
+#                               (hack/gen-lgtm-dashboards.py)
 #
 # Never delete a GrafanaFolder here to rename or move it: the operator's finalizer
 # deletes the folder in Grafana, and with it every dashboard and alert rule still
@@ -98,8 +99,8 @@ spec:
   title: "Providers"
   parentFolderRef: infrastructure
 ---
-# The self-hosted LGTM stack (namespace lgtm on specht-labs): Mimir now, Loki,
-# Tempo and Pyroscope dashboards belong next to it.
+# The self-hosted LGTM stack (namespace lgtm on specht-labs), one folder per
+# system.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaFolder
 metadata:
@@ -120,4 +121,37 @@ spec:
     matchLabels:
       dashboards: grafana-cloud
   title: "Mimir"
+  parentFolderRef: observability
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: loki
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  title: "Loki"
+  parentFolderRef: observability
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: tempo
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  title: "Tempo"
+  parentFolderRef: observability
+---
+apiVersion: grafana.integreatly.org/v1beta1
+kind: GrafanaFolder
+metadata:
+  name: pyroscope
+spec:
+  instanceSelector:
+    matchLabels:
+      dashboards: grafana-cloud
+  title: "Pyroscope"
   parentFolderRef: observability

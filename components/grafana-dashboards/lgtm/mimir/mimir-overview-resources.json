@@ -40,14 +40,14 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
+                "fillOpacity": 1,
+                "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "normal"
+                  "mode": "none"
                 }
               },
               "min": 0,
@@ -55,7 +55,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "Bps"
+              "unit": "short"
             },
             "overrides": []
           },
@@ -70,16 +70,16 @@
               "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "sum by(pod) (rate(container_network_receive_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"}[$__rate_interval]))",
+              "expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"distributor|ingester\", pod=~\"mimir-.*\"}[$__rate_interval]))",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Receive bandwidth",
+          "title": "CPU",
           "type": "timeseries"
         },
         {
@@ -88,14 +88,14 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
+                "fillOpacity": 1,
+                "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "normal"
+                  "mode": "none"
                 }
               },
               "min": 0,
@@ -103,7 +103,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "Bps"
+              "unit": "bytes"
             },
             "overrides": []
           },
@@ -118,28 +118,25 @@
               "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "sum by(pod) (rate(container_network_transmit_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"}[$__rate_interval]))",
+              "expr": "max by(pod) (container_memory_working_set_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"distributor|ingester\", pod=~\"mimir-.*\"})",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Transmit bandwidth",
+          "title": "Memory (workingset)",
           "type": "timeseries"
         },
         {
           "datasource": "$datasource",
           "fieldConfig": {
-            "custom": {
-              "fillOpacity": 0
-            },
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 1,
+                "fillOpacity": 0,
                 "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
@@ -154,7 +151,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "short"
+              "unit": "bytes"
             },
             "overrides": []
           },
@@ -166,89 +163,19 @@
             },
             "tooltip": {
               "mode": "multi",
-              "sort": "none"
+              "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "avg(cortex_inflight_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"})",
+              "expr": "sum by(pod) (go_memstats_heap_inuse_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"distributor|ingester\", pod=~\"mimir-.*\"})",
               "format": "time_series",
-              "legendFormat": "avg",
-              "legendLink": null
-            },
-            {
-              "expr": "max(cortex_inflight_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"})",
-              "format": "time_series",
-              "legendFormat": "highest",
+              "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Inflight requests (per pod)",
-          "type": "timeseries"
-        },
-        {
-          "datasource": "$datasource",
-          "description": "### Ingress TCP connections (per pod)\nThe number of ingress TCP connections (HTTP and gRPC protocol).\n",
-          "fieldConfig": {
-            "custom": {
-              "fillOpacity": 0
-            },
-            "defaults": {
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 1,
-                "lineWidth": 1,
-                "pointSize": 5,
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "none"
-                }
-              },
-              "min": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": []
-              },
-              "unit": "short"
-            },
-            "overrides": []
-          },
-          "id": 4,
-          "links": [],
-          "options": {
-            "legend": {
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "none"
-            }
-          },
-          "span": 3,
-          "targets": [
-            {
-              "expr": "avg(sum by(pod) (cortex_tcp_connections{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"}))",
-              "format": "time_series",
-              "legendFormat": "avg",
-              "legendLink": null
-            },
-            {
-              "expr": "max(sum by(pod) (cortex_tcp_connections{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"}))",
-              "format": "time_series",
-              "legendFormat": "highest",
-              "legendLink": null
-            },
-            {
-              "expr": "min(cortex_tcp_connections_limit{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(distributor|ingester).*\"})",
-              "format": "time_series",
-              "legendFormat": "limit",
-              "legendLink": null
-            }
-          ],
-          "title": "Ingress TCP connections (per pod)",
+          "title": "Memory (go heap inuse)",
           "type": "timeseries"
         }
       ],
@@ -266,17 +193,20 @@
         {
           "datasource": "$datasource",
           "fieldConfig": {
+            "custom": {
+              "fillOpacity": 0
+            },
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
+                "fillOpacity": 1,
+                "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "normal"
+                  "mode": "none"
                 }
               },
               "min": 0,
@@ -284,55 +214,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "Bps"
-            },
-            "overrides": []
-          },
-          "id": 5,
-          "links": [],
-          "options": {
-            "legend": {
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "span": 3,
-          "targets": [
-            {
-              "expr": "sum by(pod) (rate(container_network_receive_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"}[$__rate_interval]))",
-              "format": "time_series",
-              "legendFormat": "{{pod}}",
-              "legendLink": null
-            }
-          ],
-          "title": "Receive bandwidth",
-          "type": "timeseries"
-        },
-        {
-          "datasource": "$datasource",
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
-                "pointSize": 5,
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "min": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": []
-              },
-              "unit": "Bps"
+              "unit": "percentunit"
             },
             "overrides": []
           },
@@ -347,24 +229,33 @@
               "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "sum by(pod) (rate(container_network_transmit_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"}[$__rate_interval]))",
+              "expr": "max by(persistentvolumeclaim) (\n  kubelet_volume_stats_used_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(distributor|ingester).*\"} /\n  kubelet_volume_stats_capacity_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(distributor|ingester).*\"}\n)\n",
               "format": "time_series",
-              "legendFormat": "{{pod}}",
+              "legendFormat": "{{persistentvolumeclaim}}",
               "legendLink": null
             }
           ],
-          "title": "Transmit bandwidth",
+          "title": "Disk space utilization",
           "type": "timeseries"
-        },
+        }
+      ],
+      "repeat": null,
+      "repeatIteration": null,
+      "repeatRowId": null,
+      "showTitle": true,
+      "title": "",
+      "titleSize": "h6"
+    },
+    {
+      "collapse": false,
+      "height": "250px",
+      "panels": [
         {
           "datasource": "$datasource",
           "fieldConfig": {
-            "custom": {
-              "fillOpacity": 0
-            },
             "defaults": {
               "custom": {
                 "drawStyle": "line",
@@ -395,34 +286,24 @@
             },
             "tooltip": {
               "mode": "multi",
-              "sort": "none"
+              "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "avg(cortex_inflight_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"})",
+              "expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"query-frontend|querier|ruler-query-frontend|ruler-querier\", pod=~\"mimir-.*\"}[$__rate_interval]))",
               "format": "time_series",
-              "legendFormat": "avg",
-              "legendLink": null
-            },
-            {
-              "expr": "max(cortex_inflight_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"})",
-              "format": "time_series",
-              "legendFormat": "highest",
+              "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Inflight requests (per pod)",
+          "title": "CPU",
           "type": "timeseries"
         },
         {
           "datasource": "$datasource",
-          "description": "### Ingress TCP connections (per pod)\nThe number of ingress TCP connections (HTTP and gRPC protocol).\n",
           "fieldConfig": {
-            "custom": {
-              "fillOpacity": 0
-            },
             "defaults": {
               "custom": {
                 "drawStyle": "line",
@@ -441,7 +322,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "short"
+              "unit": "bytes"
             },
             "overrides": []
           },
@@ -453,31 +334,67 @@
             },
             "tooltip": {
               "mode": "multi",
-              "sort": "none"
+              "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "avg(sum by(pod) (cortex_tcp_connections{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"}))",
+              "expr": "max by(pod) (container_memory_working_set_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"query-frontend|querier|ruler-query-frontend|ruler-querier\", pod=~\"mimir-.*\"})",
               "format": "time_series",
-              "legendFormat": "avg",
-              "legendLink": null
-            },
-            {
-              "expr": "max(sum by(pod) (cortex_tcp_connections{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"}))",
-              "format": "time_series",
-              "legendFormat": "highest",
-              "legendLink": null
-            },
-            {
-              "expr": "min(cortex_tcp_connections_limit{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-frontend|querier|ruler-query-frontend|ruler-querier).*\"})",
-              "format": "time_series",
-              "legendFormat": "limit",
+              "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Ingress TCP connections (per pod)",
+          "title": "Memory (workingset)",
+          "type": "timeseries"
+        },
+        {
+          "datasource": "$datasource",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 0,
+                "lineWidth": 1,
+                "pointSize": 5,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "id": 9,
+          "links": [],
+          "options": {
+            "legend": {
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "span": 4,
+          "targets": [
+            {
+              "expr": "sum by(pod) (go_memstats_heap_inuse_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"query-frontend|querier|ruler-query-frontend|ruler-querier\", pod=~\"mimir-.*\"})",
+              "format": "time_series",
+              "legendFormat": "{{pod}}",
+              "legendLink": null
+            }
+          ],
+          "title": "Memory (go heap inuse)",
           "type": "timeseries"
         }
       ],
@@ -498,14 +415,14 @@
             "defaults": {
               "custom": {
                 "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
+                "fillOpacity": 1,
+                "lineWidth": 1,
                 "pointSize": 5,
                 "showPoints": "never",
                 "spanNulls": false,
                 "stacking": {
                   "group": "A",
-                  "mode": "normal"
+                  "mode": "none"
                 }
               },
               "min": 0,
@@ -513,55 +430,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "Bps"
-            },
-            "overrides": []
-          },
-          "id": 9,
-          "links": [],
-          "options": {
-            "legend": {
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          },
-          "span": 3,
-          "targets": [
-            {
-              "expr": "sum by(pod) (rate(container_network_receive_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"}[$__rate_interval]))",
-              "format": "time_series",
-              "legendFormat": "{{pod}}",
-              "legendLink": null
-            }
-          ],
-          "title": "Receive bandwidth",
-          "type": "timeseries"
-        },
-        {
-          "datasource": "$datasource",
-          "fieldConfig": {
-            "defaults": {
-              "custom": {
-                "drawStyle": "line",
-                "fillOpacity": 100,
-                "lineWidth": 0,
-                "pointSize": 5,
-                "showPoints": "never",
-                "spanNulls": false,
-                "stacking": {
-                  "group": "A",
-                  "mode": "normal"
-                }
-              },
-              "min": 0,
-              "thresholds": {
-                "mode": "absolute",
-                "steps": []
-              },
-              "unit": "Bps"
+              "unit": "short"
             },
             "overrides": []
           },
@@ -576,24 +445,21 @@
               "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "sum by(pod) (rate(container_network_transmit_bytes_total{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"}[$__rate_interval]))",
+              "expr": "sum by(pod) (rate(container_cpu_usage_seconds_total{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter\", pod=~\"mimir-.*\"}[$__rate_interval]))",
               "format": "time_series",
               "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Transmit bandwidth",
+          "title": "CPU",
           "type": "timeseries"
         },
         {
           "datasource": "$datasource",
           "fieldConfig": {
-            "custom": {
-              "fillOpacity": 0
-            },
             "defaults": {
               "custom": {
                 "drawStyle": "line",
@@ -612,7 +478,7 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "short"
+              "unit": "bytes"
             },
             "overrides": []
           },
@@ -624,30 +490,83 @@
             },
             "tooltip": {
               "mode": "multi",
-              "sort": "none"
+              "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "avg(cortex_inflight_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"})",
+              "expr": "max by(pod) (container_memory_working_set_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter\", pod=~\"mimir-.*\"})",
               "format": "time_series",
-              "legendFormat": "avg",
-              "legendLink": null
-            },
-            {
-              "expr": "max(cortex_inflight_requests{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"})",
-              "format": "time_series",
-              "legendFormat": "highest",
+              "legendFormat": "{{pod}}",
               "legendLink": null
             }
           ],
-          "title": "Inflight requests (per pod)",
+          "title": "Memory (workingset)",
           "type": "timeseries"
         },
         {
           "datasource": "$datasource",
-          "description": "### Ingress TCP connections (per pod)\nThe number of ingress TCP connections (HTTP and gRPC protocol).\n",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 0,
+                "lineWidth": 1,
+                "pointSize": 5,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "none"
+                }
+              },
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "bytes"
+            },
+            "overrides": []
+          },
+          "id": 12,
+          "links": [],
+          "options": {
+            "legend": {
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          },
+          "span": 4,
+          "targets": [
+            {
+              "expr": "sum by(pod) (go_memstats_heap_inuse_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\",container=~\"query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter\", pod=~\"mimir-.*\"})",
+              "format": "time_series",
+              "legendFormat": "{{pod}}",
+              "legendLink": null
+            }
+          ],
+          "title": "Memory (go heap inuse)",
+          "type": "timeseries"
+        }
+      ],
+      "repeat": null,
+      "repeatIteration": null,
+      "repeatRowId": null,
+      "showTitle": true,
+      "title": "Backend",
+      "titleSize": "h6"
+    },
+    {
+      "collapse": false,
+      "height": "250px",
+      "panels": [
+        {
+          "datasource": "$datasource",
           "fieldConfig": {
             "custom": {
               "fillOpacity": 0
@@ -670,11 +589,11 @@
                 "mode": "absolute",
                 "steps": []
               },
-              "unit": "short"
+              "unit": "percentunit"
             },
             "overrides": []
           },
-          "id": 12,
+          "id": 15,
           "links": [],
           "options": {
             "legend": {
@@ -682,31 +601,19 @@
             },
             "tooltip": {
               "mode": "multi",
-              "sort": "none"
+              "sort": "desc"
             }
           },
-          "span": 3,
+          "span": 4,
           "targets": [
             {
-              "expr": "avg(sum by(pod) (cortex_tcp_connections{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"}))",
+              "expr": "max by(persistentvolumeclaim) (\n  kubelet_volume_stats_used_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"} /\n  kubelet_volume_stats_capacity_bytes{cluster=~\"$cluster\", namespace=~\"$namespace\", persistentvolumeclaim=~\".*(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"}\n)\n",
               "format": "time_series",
-              "legendFormat": "avg",
-              "legendLink": null
-            },
-            {
-              "expr": "max(sum by(pod) (cortex_tcp_connections{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"}))",
-              "format": "time_series",
-              "legendFormat": "highest",
-              "legendLink": null
-            },
-            {
-              "expr": "min(cortex_tcp_connections_limit{cluster=~\"$cluster\", namespace=~\"$namespace\",pod=~\"(.*mimir-)?(query-scheduler|ruler-query-scheduler|ruler|store-gateway|compactor|alertmanager|overrides-exporter).*\"})",
-              "format": "time_series",
-              "legendFormat": "limit",
+              "legendFormat": "{{persistentvolumeclaim}}",
               "legendLink": null
             }
           ],
-          "title": "Ingress TCP connections (per pod)",
+          "title": "Disk space utilization",
           "type": "timeseries"
         }
       ],
@@ -714,7 +621,7 @@
       "repeatIteration": null,
       "repeatRowId": null,
       "showTitle": true,
-      "title": "Backend",
+      "title": "",
       "titleSize": "h6"
     }
   ],
@@ -820,7 +727,8 @@
     ]
   },
   "timezone": "utc",
-  "title": "Mimir / Overview networking",
-  "uid": "e15c71d372cc541367a088f10d9fcd92",
-  "version": 0
+  "title": "Mimir / Overview resources",
+  "uid": "a9b92d3c4d1af325d872a9e9a7083d71",
+  "version": 0,
+  "panels": []
 }

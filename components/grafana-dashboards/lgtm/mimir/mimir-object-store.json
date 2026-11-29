@@ -956,5 +956,6 @@
   "timezone": "utc",
   "title": "Mimir / Object Store",
   "uid": "e1324ee2a434f4158c00a9ee279d3292",
-  "version": 0
+  "version": 0,
+  "panels": []
 }

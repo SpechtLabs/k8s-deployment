@@ -28,66 +28,66 @@
       "type": "dashboards"
     }
   ],
-  "refresh": "",
+  "refresh": "5m",
   "rows": [
     {
       "collapse": false,
       "height": "250px",
       "panels": [
         {
-          "datasource": "${datasource}",
+          "datasource": "$datasource",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 100,
+                "lineWidth": 0,
+                "pointSize": 5,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                }
+              },
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "instances"
+            },
+            "overrides": []
+          },
           "id": 1,
+          "links": [],
+          "options": {
+            "legend": {
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          },
           "span": 12,
           "targets": [
             {
-              "expr": "max by(limit_name) (cortex_limits_defaults{cluster=~\"$cluster\",namespace=~\"$namespace\"})",
-              "instant": true,
-              "legendFormat": "",
-              "refId": "A"
+              "expr": "count(cortex_config_hash{cluster=~\"$cluster\", namespace=~\"$namespace\"}) by (sha256)",
+              "format": "time_series",
+              "legendFormat": "sha256:{{sha256}}",
+              "legendLink": null
             }
           ],
-          "title": "Defaults",
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {}
-            },
-            {
-              "id": "merge",
-              "options": {}
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "Value": 1,
-                  "limit_name": 0
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "fields": {},
-                "sort": [
-                  {
-                    "field": "limit_name"
-                  }
-                ]
-              }
-            }
-          ],
-          "type": "table"
+          "title": "Startup config file hashes",
+          "type": "timeseries"
         }
       ],
       "repeat": null,
       "repeatIteration": null,
       "repeatRowId": null,
       "showTitle": true,
-      "title": "",
+      "title": "Startup config file",
       "titleSize": "h6"
     },
     {
@@ -95,50 +95,59 @@
       "height": "250px",
       "panels": [
         {
-          "datasource": "${datasource}",
+          "datasource": "$datasource",
+          "fieldConfig": {
+            "defaults": {
+              "custom": {
+                "drawStyle": "line",
+                "fillOpacity": 100,
+                "lineWidth": 0,
+                "pointSize": 5,
+                "showPoints": "never",
+                "spanNulls": false,
+                "stacking": {
+                  "group": "A",
+                  "mode": "normal"
+                }
+              },
+              "min": 0,
+              "thresholds": {
+                "mode": "absolute",
+                "steps": []
+              },
+              "unit": "instances"
+            },
+            "overrides": []
+          },
           "id": 2,
+          "links": [],
+          "options": {
+            "legend": {
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          },
           "span": 12,
           "targets": [
             {
-              "expr": "max by(user, limit_name) (cortex_limits_overrides{cluster=~\"$cluster\",namespace=~\"$namespace\",user=~\"${tenant_id}\"})",
-              "instant": true,
-              "legendFormat": "",
-              "refId": "A"
+              "expr": "count(cortex_runtime_config_hash{cluster=~\"$cluster\", namespace=~\"$namespace\"}) by (sha256)",
+              "format": "time_series",
+              "legendFormat": "sha256:{{sha256}}",
+              "legendLink": null
             }
           ],
-          "title": "Per-tenant overrides",
-          "transformations": [
-            {
-              "id": "labelsToFields",
-              "options": {
-                "mode": "columns",
-                "valueLabel": "limit_name"
-              }
-            },
-            {
-              "id": "merge",
-              "options": {}
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "user": 0
-                }
-              }
-            }
-          ],
-          "type": "table"
+          "title": "Runtime config file hashes",
+          "type": "timeseries"
         }
       ],
       "repeat": null,
       "repeatIteration": null,
       "repeatRowId": null,
       "showTitle": true,
-      "title": "",
+      "title": "Runtime config file",
       "titleSize": "h6"
     }
   ],
@@ -165,7 +174,7 @@
         "type": "datasource"
       },
       {
-        "allValue": ".*",
+        "allValue": ".+",
         "current": {
           "selected": true,
           "text": "specht-labs",
@@ -175,7 +184,7 @@
         "hide": 0,
         "includeAll": true,
         "label": "cluster",
-        "multi": false,
+        "multi": true,
         "name": "cluster",
         "options": [],
         "query": "label_values(cortex_build_info, cluster)",
@@ -189,7 +198,7 @@
         "useTags": false
       },
       {
-        "allValue": null,
+        "allValue": ".+",
         "current": {
           "selected": true,
           "text": "lgtm",
@@ -199,7 +208,7 @@
         "hide": 0,
         "includeAll": false,
         "label": "namespace",
-        "multi": false,
+        "multi": true,
         "name": "namespace",
         "options": [],
         "query": "label_values(cortex_build_info{cluster=~\"$cluster\"}, namespace)",
@@ -211,25 +220,6 @@
         "tagsQuery": "",
         "type": "query",
         "useTags": false
-      },
-      {
-        "current": {
-          "selected": true,
-          "text": ".*",
-          "value": ".*"
-        },
-        "hide": 0,
-        "label": "Tenant ID",
-        "name": "tenant_id",
-        "options": [
-          {
-            "selected": true,
-            "text": ".*",
-            "value": ".*"
-          }
-        ],
-        "query": ".*",
-        "type": "textbox"
       }
     ]
   },
@@ -263,7 +253,8 @@
     ]
   },
   "timezone": "utc",
-  "title": "Mimir / Overrides",
-  "uid": "1e2c358600ac53f09faea133f811b5bb",
-  "version": 0
+  "title": "Mimir / Config",
+  "uid": "5d9d0b4724c0f80d68467088ec61e003",
+  "version": 0,
+  "panels": []
 }
