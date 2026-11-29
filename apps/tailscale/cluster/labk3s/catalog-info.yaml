@@ -10,6 +10,16 @@ metadata:
     # specht-labs, where the same selectors would match the wrong pods.
     argocd/app-name: tailscale
     argocd/proxy-url: /argocd/labk3s
+    # Its pods, for the labk3s network policy (cilium:labk3s): the operator
+    # and everything it runs (the tailnet-ingress ProxyGroup, the egress and
+    # LoadBalancer proxies, the nameserver). The cilium-* forms, not
+    # backstage.io/kubernetes-*, for the reason above.
+    specht-labs.de/cilium-namespaces: tailscale
+    specht-labs.de/cilium-selector: '*'
+    # WireGuard from tailnet peers that open a direct connection to a proxy,
+    # on whatever UDP port it listens on.
+    specht-labs.de/cilium-ports: udp:*
+    specht-labs.de/cilium-allow: entity:world
   title: Tailscale operator (labk3s)
   description: Joins labk3s to the tailnet. Runs the egress proxies (tsidp, the specht-labs LGTM ingress) and the ts.net nameserver.
   tags: [networking, tailscale]
@@ -25,8 +35,35 @@ spec:
   lifecycle: production
   owner: group:spechtlabs
   system: labk3s
+  providesApis:
+    - api:tailscale-labk3s-nameserver
   consumesApis:
     - api:tailscale-api
+    - api:labk3s-kubernetes-api
   dependsOn:
     - resource:labk3s
     - resource:tailnet
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: tailscale-labk3s-nameserver
+  title: Tailscale nameserver (labk3s)
+  description: >-
+    The operator's ts.net nameserver (DNSConfig ts-dns): answers for the
+    tailnet names of the egress Services with their proxies' pod addresses.
+    CoreDNS forwards ts.net to it.
+  annotations:
+    # The pod's port, behind the nameserver Service's 53.
+    specht-labs.de/cilium-ports: udp:1053, tcp:1053
+  tags: [networking, dns, tailscale]
+spec:
+  type: dns
+  lifecycle: production
+  owner: group:spechtlabs
+  system: labk3s
+  definition: |
+    DNS on nameserver.tailscale (10.43.37.229:53, the pods' 1053): A records
+    for every egress Service's tailscale.com/tailnet-fqdn
+    (idp.sphinx-map.ts.net, lgtm.sphinx-map.ts.net), from the dnsrecords
+    ConfigMap the operator keeps.

@@ -1,0 +1,604 @@
+# Network policies for resource:labk3s, rendered by Backstage from
+# cilium:labk3s and the catalog's relations. Change the catalog, not
+# this file: each rule says which catalog fact it comes from.
+
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: default-deny
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "Default deny on resource:labk3s, outside kube-system: nothing reaches a pod, and a pod reaches nothing but the cluster DNS, unless a policy below allows it."
+  endpointSelector:
+    matchExpressions:
+      - key: io.kubernetes.pod.namespace
+        operator: NotIn
+        values:
+          - kube-system
+  enableDefaultDeny:
+    ingress: true
+    egress: true
+  ingress:
+    - {}
+  egress:
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "53"
+              protocol: UDP
+            - port: "53"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-argocd-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/argocd-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "Argo CD (labk3s) (component:argocd-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: argocd
+      app.kubernetes.io/part-of: argocd
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:tailscale-labk3s
+    #   allowed by component:argocd-labk3s (specht-labs.de/cilium-allow)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # from component:grafana-k8s-monitoring-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+  egress:
+    # to entity:world
+    #   component:argocd-labk3s consumes api:tsidp-oidc (idp.sphinx-map.ts.net: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (*.github.io: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.jetstack.io: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.hetzner.cloud: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (charts.specht-labs.de: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (helm.cilium.io: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (pkgs.tailscale.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (registry-1.docker.io: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (auth.docker.io: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (production.cloudflare.docker.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s consumes api:helm-chart-repositories (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s depends on component:github (github.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s depends on component:github (api.github.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s depends on component:github (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
+    - toEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to entity:kube-apiserver
+    #   component:argocd-labk3s consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+    # to component:tailscale-labk3s
+    #   rule cilium:labk3s-argocd-tsidp-egress
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-ceph-csi-rbd
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/ceph-csi-rbd
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "Ceph CSI (RBD) (component:ceph-csi-rbd): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: ceph-csi-rbd
+      app: ceph-csi-rbd
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:grafana-k8s-monitoring-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "8090"
+              protocol: TCP
+            - port: "8091"
+              protocol: TCP
+            - port: "8093"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ceph-csi-rbd
+            app: ceph-csi-rbd
+  egress:
+    # to cidr:100.105.212.35/32
+    #   component:ceph-csi-rbd consumes api:ceph-rbd
+    - toCIDR:
+        - 100.105.212.35/32
+      toPorts:
+        - ports:
+            - port: "3300"
+              protocol: TCP
+            - port: "6789"
+              protocol: TCP
+            - port: "6800"
+              endPort: 7479
+              protocol: TCP
+            - port: "7481"
+              endPort: 7568
+              protocol: TCP
+    # to cidr:100.107.71.68/32
+    #   component:ceph-csi-rbd consumes api:ceph-rbd
+    - toCIDR:
+        - 100.107.71.68/32
+      toPorts:
+        - ports:
+            - port: "3300"
+              protocol: TCP
+            - port: "6789"
+              protocol: TCP
+            - port: "6800"
+              endPort: 7479
+              protocol: TCP
+            - port: "7481"
+              endPort: 7568
+              protocol: TCP
+    # to cidr:100.118.224.54/32
+    #   component:ceph-csi-rbd consumes api:ceph-rbd
+    - toCIDR:
+        - 100.118.224.54/32
+      toPorts:
+        - ports:
+            - port: "3300"
+              protocol: TCP
+            - port: "6789"
+              protocol: TCP
+            - port: "6800"
+              endPort: 7479
+              protocol: TCP
+            - port: "7481"
+              endPort: 7568
+              protocol: TCP
+    # to entity:kube-apiserver
+    #   component:ceph-csi-rbd consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ceph-csi-rbd
+            app: ceph-csi-rbd
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-cert-manager-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/cert-manager-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "cert-manager (labk3s) (component:cert-manager-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: cert-manager
+      app.kubernetes.io/instance: cert-manager
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from entity:kube-apiserver
+    #   allowed by component:cert-manager-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+    # from entity:remote-node
+    #   allowed by component:cert-manager-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "10250"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cert-manager
+            app.kubernetes.io/instance: cert-manager
+  egress:
+    # to entity:kube-apiserver
+    #   component:cert-manager-labk3s consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cert-manager
+            app.kubernetes.io/instance: cert-manager
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-coredns-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/coredns-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "CoreDNS (labk3s) (component:coredns-labk3s): what reaches it, and what it reaches. Its namespace is left out of the default deny: this only allows."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: kube-system
+      k8s-app: kube-dns
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+  egress:
+    # to component:tailscale-labk3s
+    #   component:coredns-labk3s consumes api:tailscale-labk3s-nameserver
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+      toPorts:
+        - ports:
+            - port: "1053"
+              protocol: TCP
+            - port: "1053"
+              protocol: UDP
+    # to entity:kube-apiserver
+    #   component:coredns-labk3s consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-grafana-k8s-monitoring-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/grafana-k8s-monitoring-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "Grafana k8s-monitoring (labk3s) (component:grafana-k8s-monitoring-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: monitoring
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+  egress:
+    # to tailnet svc:lgtm
+    #   component:grafana-k8s-monitoring-labk3s consumes api:mimir-remote-write
+    #   component:grafana-k8s-monitoring-labk3s consumes api:loki-push
+    #   component:grafana-k8s-monitoring-labk3s consumes api:tempo-otlp
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+            tailscale.com/parent-resource-type: svc
+            tailscale.com/parent-resource-ns: monitoring
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP
+    # to entity:kube-apiserver
+    #   component:grafana-k8s-monitoring-labk3s consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # to component:argocd-labk3s
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+      toPorts:
+        - ports:
+            - port: "8082"
+              protocol: TCP
+    # to component:ceph-csi-rbd
+    #   component:grafana-k8s-monitoring-labk3s scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ceph-csi-rbd
+            app: ceph-csi-rbd
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+            - port: "8090"
+              protocol: TCP
+            - port: "8091"
+              protocol: TCP
+            - port: "8093"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+    # to entity:host
+    #   rule cilium:labk3s-scrape-nodes
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "8681"
+              protocol: TCP
+            - port: "9962"
+              protocol: TCP
+            - port: "9963"
+              protocol: TCP
+            - port: "9965"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
+    # to entity:remote-node
+    #   rule cilium:labk3s-scrape-nodes
+    - toEntities:
+        - remote-node
+      toPorts:
+        - ports:
+            - port: "8681"
+              protocol: TCP
+            - port: "9962"
+              protocol: TCP
+            - port: "9963"
+              protocol: TCP
+            - port: "9965"
+              protocol: TCP
+            - port: "10250"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-tailscale-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/tailscale-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "Tailscale operator (labk3s) (component:tailscale-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: tailscale
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:coredns-labk3s
+    #   component:coredns-labk3s consumes api:tailscale-labk3s-nameserver
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: kube-system
+            k8s-app: kube-dns
+      toPorts:
+        - ports:
+            - port: "1053"
+              protocol: TCP
+            - port: "1053"
+              protocol: UDP
+    # from entity:world
+    #   allowed by component:tailscale-labk3s (specht-labs.de/cilium-allow)
+    - fromEntities:
+        - world
+      toPorts:
+        - ports:
+            - port: "0"
+              protocol: UDP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+    # from component:argocd-labk3s
+    #   rule cilium:labk3s-argocd-tsidp-egress
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+  egress:
+    # to component:argocd-labk3s
+    #   allowed by component:argocd-labk3s (specht-labs.de/cilium-allow)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: argocd
+            app.kubernetes.io/part-of: argocd
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # to entity:world
+    #   component:tailscale-labk3s consumes api:tailscale-api (api.tailscale.com: no L7 proxy on this cluster, so the world)
+    #   component:tailscale-labk3s depends on resource:tailnet
+    #   every port: no specht-labs.de/cilium-ports
+    - toEntities:
+        - world
+    # to entity:kube-apiserver
+    #   component:tailscale-labk3s consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tailscale
+    # to entity:host
+    #   rule cilium:labk3s-tailscale-portmapper
+    - toEntities:
+        - host
+      toPorts:
+        - ports:
+            - port: "1900"
+              protocol: UDP
+            - port: "5351"
+              protocol: UDP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-component-tka-labk3s
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/tka-labk3s
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "TKA (labk3s) (component:tka-labk3s): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: tka-system
+      app.kubernetes.io/instance: tka
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tka-system
+            app.kubernetes.io/instance: tka
+  egress:
+    # to entity:kube-apiserver
+    #   component:tka-labk3s consumes api:labk3s-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # to entity:world
+    #   component:tka-labk3s depends on resource:tailnet
+    #   every port: no specht-labs.de/cilium-ports
+    - toEntities:
+        - world
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: tka-system
+            app.kubernetes.io/instance: tka
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-tailnet-egress-monitoring
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-policy: cilium:default/labk3s
+spec:
+  description: "The Tailscale egress proxies of Services in monitoring: their consumers reach them on the way to the tailnet."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: tailscale
+      tailscale.com/parent-resource-type: svc
+      tailscale.com/parent-resource-ns: monitoring
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:grafana-k8s-monitoring-labk3s, toward the tailnet
+    #   component:grafana-k8s-monitoring-labk3s consumes api:mimir-remote-write (svc:lgtm)
+    #   component:grafana-k8s-monitoring-labk3s consumes api:loki-push (svc:lgtm)
+    #   component:grafana-k8s-monitoring-labk3s consumes api:tempo-otlp (svc:lgtm)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+      toPorts:
+        - ports:
+            - port: "80"
+              protocol: TCP

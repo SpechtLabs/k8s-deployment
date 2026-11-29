@@ -10,6 +10,16 @@ metadata:
     # specht-labs, where the same selectors would match the wrong pods.
     argocd/app-name: argocd
     argocd/proxy-url: /argocd/labk3s
+    # Its pods, for the labk3s network policy (cilium:labk3s). The cilium-*
+    # forms, not backstage.io/kubernetes-*, for the reason above.
+    specht-labs.de/cilium-namespaces: argocd
+    specht-labs.de/cilium-selector: app.kubernetes.io/part-of=argocd
+    # argocd-server, behind svc:lab-argocd and svc:labk3s-argocd-api: the
+    # tailnet-ingress ProxyGroup's pods forward both to it.
+    specht-labs.de/cilium-ports: tcp:8080
+    specht-labs.de/cilium-allow: component:tailscale-labk3s
+    # The application controller's scrape annotation (controller-metrics.patch.yaml).
+    specht-labs.de/cilium-metrics-ports: tcp:8082
   title: Argo CD (labk3s)
   description: Syncs every app in argo-apps/labk3s to the labk3s cluster. Its UI is the Tailscale Service svc:lab-argocd (https://lab-argocd.sphinx-map.ts.net, tailnet only), its API svc:labk3s-argocd-api, both on the labk3s tailnet-ingress ProxyGroup.
   tags: [gitops]
@@ -33,10 +43,16 @@ spec:
     - api:argocd-labk3s-api
     - api:argocd-labk3s-web
   consumesApis:
+    # Dex's OIDC calls go to the k3s-idp-egress proxy in tailscale
+    # (cilium:labk3s-argocd-tsidp-egress).
     - api:tsidp-oidc
+    - api:helm-chart-repositories
+    - api:labk3s-kubernetes-api
+  # On the tailnet through the tailnet-ingress ProxyGroup, not as a node of its
+  # own: no dependsOn resource:tailnet, which the network policy reads as
+  # "reaches peers anywhere, on any port".
   dependsOn:
     - resource:labk3s
-    - resource:tailnet
     - component:github
 ---
 apiVersion: backstage.io/v1alpha1

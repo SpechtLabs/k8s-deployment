@@ -12,6 +12,12 @@ metadata:
     argocd/proxy-url: /argocd/labk3s
     # Its tailnet identity: the lab-lgtm-egress proxy's tag.
     specht-labs.de/tailnet-src: tag:o11y-agent
+    # Its pods, for the labk3s network policy (cilium:labk3s), whose metrics
+    # scraper it is: every pod in monitoring is this app's (Alloy, its
+    # operator, kube-state-metrics, node-exporter). The cilium-* forms, not
+    # backstage.io/kubernetes-*, for the reason above.
+    specht-labs.de/cilium-namespaces: monitoring
+    specht-labs.de/cilium-selector: '*'
   title: Grafana k8s-monitoring (labk3s)
   description: Alloy on labk3s. Ships metrics, logs and traces as the homelab tenant to the specht-labs LGTM stack, over tailnet egress to svc:lgtm (lgtm.sphinx-map.ts.net).
   tags: [observability]
@@ -30,11 +36,17 @@ spec:
   lifecycle: production
   owner: group:spechtlabs
   system: observability
+  # Through the lab-lgtm-egress proxy (egress.service.yaml), the policy's
+  # tailnetEgress: these APIs' specht-labs.de/tailnet-dst.
   consumesApis:
     - api:mimir-remote-write
     - api:loki-push
     - api:tempo-otlp
+    # Discovery, cluster events, kube-state-metrics, the Alloy operator.
+    - api:labk3s-kubernetes-api
+  # On the tailnet through its egress proxy, not as a node of its own: no
+  # dependsOn resource:tailnet, which the network policy reads as "reaches
+  # peers anywhere, on any port".
   dependsOn:
     - resource:labk3s
-    - resource:tailnet
     - resource:tailnet-gateway

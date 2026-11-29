@@ -10,6 +10,11 @@ metadata:
     # specht-labs, where the same selectors would match the wrong pods.
     argocd/app-name: coredns
     argocd/proxy-url: /argocd/labk3s
+    # Its pods, for the labk3s network policy (cilium:labk3s): in kube-system,
+    # so open, but its forward to the Tailscale nameserver needs an allow on
+    # the other end.
+    specht-labs.de/cilium-namespaces: kube-system
+    specht-labs.de/cilium-selector: k8s-app=kube-dns
   title: CoreDNS (labk3s)
   description: k3s's bundled CoreDNS. This app only adds a ts.net forward to the Tailscale operator's nameserver, so in-cluster lookups of tailnet names resolve to the egress proxies.
   tags: [networking, dns]
@@ -24,6 +29,10 @@ spec:
   lifecycle: production
   owner: group:spechtlabs
   system: labk3s
+  consumesApis:
+    # The ts.net forward (coredns-custom.cm.yaml).
+    - api:tailscale-labk3s-nameserver
+    - api:labk3s-kubernetes-api
   dependsOn:
     - resource:labk3s
     - component:tailscale-labk3s

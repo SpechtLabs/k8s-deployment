@@ -1,0 +1,52 @@
+# The labk3s network policy as a Backstage catalog entity (kind: Cilium).
+#
+# Backstage renders it to CiliumClusterwideNetworkPolicies: a default deny for
+# every pod outside defaultDeny.exclude, and, for every Component and Resource
+# that runs on resource:labk3s, an allow for each flow the catalog says it has
+# (consumesApi, dependsOn, the specht-labs.de/cilium-* annotations, and the
+# rule entities next to this file). The result is ../policies.yaml, kept up to
+# date through a pull request. Change the catalog, not that file.
+#
+# Backstage reads this directory as a catalog location of its own, the only one
+# allowed to define kind Cilium (apps/backstage/cluster/specht-labs/
+# app-config.cluster.yaml, cluster/*/policy/*.yaml). Keep it out of the
+# repo-root catalog-info.yaml's Location.
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: labk3s
+  title: labk3s network policy
+  description: >-
+    Default deny on labk3s: a pod reaches another, or anything outside the
+    cluster, only if the catalog says it does.
+spec:
+  type: policy
+  owner: group:spechtlabs
+  system: labk3s
+  cluster: resource:labk3s
+  defaultDeny:
+    # The CNI, CoreDNS, metrics-server, the local-path provisioner and the NFS
+    # CSI driver stay open: a mistake there takes the whole cluster down.
+    # Their flows are still allowed on the other end.
+    exclude: [kube-system]
+  # Cilium on labk3s runs without Envoy (enable-l7-proxy false, apps/cilium/
+  # cluster/labk3s/helm-values.yaml), so there is no DNS proxy and no toFQDNs:
+  # an fqdn: destination renders as entity:world on the same ports, and the
+  # default deny's DNS rule has no DNS proxy rule.
+  l7Proxy: false
+  # Alloy scrapes every endpoint's specht-labs.de/cilium-metrics-ports (the
+  # ports its scrape annotations name; labk3s has no prometheus-operator CRDs).
+  metrics:
+    scraper: component:grafana-k8s-monitoring-labk3s
+  # The Tailscale operator's egress proxies: a Service with
+  # tailscale.com/tailnet-fqdn in namespace X gets a proxy in tailscale,
+  # labelled with X (lab-lgtm-egress in monitoring).
+  tailnetEgress:
+    namespace: tailscale
+    selector: tailscale.com/parent-resource-type=svc
+    consumerNamespaceLabel: tailscale.com/parent-resource-ns
+  publish:
+    repo: SpechtLabs/k8s-deployment
+    path: apps/cilium-network-policies/cluster/labk3s/policies.yaml
+    flow: pullRequest
+    pullRequestBranch: backstage/cilium-network-policies-labk3s

@@ -72,6 +72,11 @@ metadata:
     # Reached only through the tailnet-ingress ProxyGroup.
     specht-labs.de/cilium-ports: tcp:10080, tcp:10443
     specht-labs.de/cilium-allow: component:tailscale
+    # For other clusters' network policies only (here it is an endpoint, and
+    # this is ignored): their pods that depend on it (labk3s's Alloy) reach it
+    # over the tailnet, as the APIs behind it say (specht-labs.de/tailnet-dst,
+    # svc:lgtm), not as a destination of its own.
+    specht-labs.de/cilium-dst: none
   tags: [networking, gateway-api, tailscale]
 spec:
   type: gateway

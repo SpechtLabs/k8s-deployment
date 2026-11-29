@@ -1,0 +1,10 @@
+# The labk3s network policies: policies.yaml is rendered by Backstage from the
+# catalog (policy/ here, and the relations and specht-labs.de/cilium-*
+# annotations of every catalog entity on resource:labk3s), and kept up to date
+# through a pull request from backstage/cilium-network-policies-labk3s. Change
+# the catalog, not policies.yaml. policy/ is catalog data, not a resource.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - policies.yaml

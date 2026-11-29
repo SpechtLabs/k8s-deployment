@@ -14,6 +14,12 @@ metadata:
     # specht-labs, where the same selectors would match the wrong pods.
     argocd/app-name: tka
     argocd/proxy-url: /argocd/labk3s
+    # Its pods, for the labk3s network policy (cilium:labk3s). The cilium-*
+    # forms, not backstage.io/kubernetes-*, for the reason above. A tailnet
+    # node of its own (tsnet, lab-tka): resource:tailnet below. Not scraped
+    # on labk3s (delete-sm.yaml).
+    specht-labs.de/cilium-namespaces: tka-system
+    specht-labs.de/cilium-selector: app.kubernetes.io/instance=tka
   tags: [auth, kubernetes]
 spec:
   type: service
@@ -22,6 +28,8 @@ spec:
   system: labk3s
   providesApis:
     - api:tka-labk3s-api
+  consumesApis:
+    - api:labk3s-kubernetes-api
   dependsOn:
     - resource:labk3s
     - resource:tailnet

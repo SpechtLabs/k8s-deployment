@@ -13,6 +13,14 @@ metadata:
     # The tag its traffic comes from on the tailnet: the labk3s nodes', as
     # Ceph clients (SpechtLabs/homelab tailscale/policy.hujson).
     specht-labs.de/tailnet-src: tag:ceph-client
+    # Its pods, for the labk3s network policy (cilium:labk3s). The nodeplugin
+    # runs on the host network (Cilium sees it as host and remote-node); the
+    # provisioner is the endpoint that matters.
+    specht-labs.de/cilium-namespaces: ceph-csi-rbd
+    specht-labs.de/cilium-selector: app=ceph-csi-rbd
+    # The provisioner's scrape annotations (helm-values.yaml); the
+    # nodeplugin's 8681 is cilium:labk3s-scrape-nodes.
+    specht-labs.de/cilium-metrics-ports: tcp:8080, tcp:8090, tcp:8091, tcp:8093
   title: Ceph CSI (RBD)
   description: RBD volumes for labk3s from the storagepi Ceph cluster's k3s pool, reaching the monitors over the tailnet.
   tags: [storage, ceph]
@@ -32,6 +40,10 @@ spec:
   # pool itself is internal to that system.
   consumesApis:
     - api:ceph-rbd
+    - api:labk3s-kubernetes-api
+  # The monitors and OSDs are on the tailnet, but the pods reach them through
+  # their node's routes (api:ceph-rbd's cilium-dst), not as tailnet nodes: no
+  # dependsOn resource:tailnet, which the network policy reads as "reaches
+  # peers anywhere, on any port".
   dependsOn:
     - resource:labk3s
-    - resource:tailnet

@@ -1,0 +1,60 @@
+# Allows the catalog's relations can't express (kind: Cilium, spec.type rule).
+# Each names its sources and destinations: catalog entities (their pods, or an
+# API's providers), entity:<Cilium entity>, cidr:, fqdn: (destinations only),
+# or * for every endpoint of the policy. Without ports, every port.
+#
+# Prefer a relation or an annotation: a rule is for traffic that isn't one
+# entity using another's API. Names are catalog-wide: prefix them labk3s-.
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: labk3s-scrape-nodes
+  title: Alloy scrapes the nodes
+  description: >-
+    The kubelets (metrics, cAdvisor, resource metrics, tcp:10250), the
+    ceph-csi-rbd nodeplugin (tcp:8681), and Cilium's agent (tcp:9962), Hubble
+    (tcp:9965) and operator (tcp:9963) through their ServiceMonitors, all on
+    the nodes' host network.
+spec:
+  type: rule
+  target: cilium:labk3s
+  owner: group:spechtlabs
+  from: [component:grafana-k8s-monitoring-labk3s]
+  to: [entity:host, entity:remote-node]
+  ports: [tcp:10250, tcp:8681, tcp:9962, tcp:9963, tcp:9965]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: labk3s-tailscale-portmapper
+  title: Tailscale proxies look for a port mapper
+  description: >-
+    tailscaled in every proxy probes its default gateway for NAT-PMP/PCP
+    (udp:5351) and UPnP (udp:1900) to open a port for direct connections.
+    A pod's gateway is its node's cilium_host address: Cilium's host.
+spec:
+  type: rule
+  target: cilium:labk3s
+  owner: group:spechtlabs
+  from: [component:tailscale-labk3s]
+  to: [entity:host]
+  ports: [udp:5351, udp:1900]
+---
+apiVersion: specht-labs.de/v1alpha1
+kind: Cilium
+metadata:
+  name: labk3s-argocd-tsidp-egress
+  title: Argo CD reaches tsidp through its egress proxy
+  description: >-
+    Dex's OIDC calls to idp.sphinx-map.ts.net (api:tsidp-oidc) resolve, through
+    CoreDNS's ts.net forward, to the k3s-idp-egress proxy, which lives in
+    tailscale, not in argocd: the policy's tailnetEgress only finds proxies of
+    Services in the consumer's own namespace. Moving the Service to argocd
+    would make this a relation.
+spec:
+  type: rule
+  target: cilium:labk3s
+  owner: group:spechtlabs
+  from: [component:argocd-labk3s]
+  to: [component:tailscale-labk3s]
+  ports: [tcp:443]
