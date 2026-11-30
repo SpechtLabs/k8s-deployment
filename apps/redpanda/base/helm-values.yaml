@@ -77,4 +77,8 @@ config:
     # Tempo creates its topic (ingest.kafka.auto_create_topic_enabled).
     auto_create_topics_enabled: true
     log_retention_ms: 14400000        # 4h
+    # No usage reports to Redpanda (m.rp.vectorized.io): the default-deny
+    # policy has no rule for it, and it fired "default deny would drop
+    # traffic" (redpanda -> world) on 2026-11-30.
+    enable_metrics_reporter: false
     retention_bytes: 6442450944       # and at most 6Gi per partition
