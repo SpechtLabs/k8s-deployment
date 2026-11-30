@@ -88,6 +88,51 @@ hubble:
     # Scraped by grafana-k8s-monitoring's Alloy (prometheusOperatorObjects).
     serviceMonitor:
       enabled: true
+  # Flow history beyond the agents' ring buffer (minutes): each agent writes
+  # its policy-verdict events (one per new connection) to a file on its node,
+  # grafana-k8s-monitoring's alloy-logs ships it to Loki ({job="cilium/hubble-flows"}).
+  # Aggregated per minute on who, to where, which port and which verdict, so a
+  # line is one distinct connection pair per minute with a count. Dynamic:
+  # editing the ConfigMap's content reconfigures the agents without a restart.
+  export:
+    dynamic:
+      enabled: true
+      config:
+        content:
+          - name: policy-verdicts
+            filePath: /var/run/cilium/hubble/policy-verdicts.log
+            includeFilters:
+              - event_type:
+                  - type: 5          # PolicyVerdict
+            # Cilium's own health checks: every node pair, all the time.
+            excludeFilters:
+              - source_identity: [4]
+              - destination_identity: [4]
+            aggregationInterval: 60s
+            fieldAggregate:
+              - node_name
+              - verdict
+              - drop_reason_desc
+              - traffic_direction
+              - policy_match_type
+              - source.identity
+              - source.namespace
+              - source.workloads
+              - destination.identity
+              - destination.namespace
+              - destination.workloads
+              # The address and DNS name, for the world: what a toFQDNs gap
+              # needs. No source address (internet clients of the gateway).
+              - IP.destination
+              - destination_names
+              - l4.TCP.destination_port
+              - l4.UDP.destination_port
+              - egress_allowed_by
+              - ingress_allowed_by
+              - egress_denied_by
+              - ingress_denied_by
+            fileMaxSizeMb: 10
+            fileMaxBackups: 2
   relay:
     enabled: true
     rollOutPods: true

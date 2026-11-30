@@ -192,6 +192,11 @@ collectors:
           memory: 64Mi
         limits:
           memory: 256Mi
+      mounts:
+        extra:
+          - name: cilium-hubble
+            mountPath: /var/run/cilium/hubble
+            readOnly: true
     configReloader:
       resources:
         requests:
@@ -199,6 +204,53 @@ collectors:
           memory: 50Mi
         limits:
           memory: 64Mi
+    # Cilium's flow history (apps/cilium/base/helm-values.yaml hubble.export):
+    # each agent writes its node's policy verdicts, aggregated per minute, to
+    # /var/run/cilium/hubble/policy-verdicts.log. Shipped as
+    # {job="cilium/hubble-flows"}, labelled by node, verdict and direction;
+    # the rest stays in the JSON line.
+    controller:
+      volumes:
+        extra:
+          - name: cilium-hubble
+            hostPath:
+              path: /var/run/cilium/hubble
+              type: DirectoryOrCreate
+    includeDestinations: [selfhosted-loki]
+    extraConfig: |
+      local.file_match "hubble_flows" {
+        path_targets = [{"__path__" = "/var/run/cilium/hubble/policy-verdicts.log"}]
+      }
+
+      // A restarted collector picks up at the end: its read positions don't
+      // survive the pod, and re-reading the file would duplicate lines.
+      loki.source.file "hubble_flows" {
+        targets       = local.file_match.hubble_flows.targets
+        tail_from_end = true
+        forward_to    = [loki.process.hubble_flows.receiver]
+      }
+
+      loki.process "hubble_flows" {
+        stage.json {
+          expressions = {
+            time      = "time",
+            node      = "node_name",
+            verdict   = "flow.verdict",
+            direction = "flow.traffic_direction",
+          }
+        }
+        stage.timestamp {
+          source = "time"
+          format = "RFC3339Nano"
+        }
+        stage.labels {
+          values = { node = "", verdict = "", direction = "" }
+        }
+        stage.static_labels {
+          values = { job = "cilium/hubble-flows" }
+        }
+        forward_to = [loki.write.selfhosted_loki.receiver]
+      }
   alloy-receiver:
     presets:
       - deployment
