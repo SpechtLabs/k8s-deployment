@@ -98,6 +98,7 @@ spec:
     #   component:argocd-labk3s depends on component:github (github.com: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s depends on component:github (api.github.com: no L7 proxy on this cluster, so the world)
     #   component:argocd-labk3s depends on component:github (*.githubusercontent.com: no L7 proxy on this cluster, so the world)
+    #   component:argocd-labk3s depends on component:github (token.actions.githubusercontent.com: no L7 proxy on this cluster, so the world)
     - toEntities:
         - world
       toPorts:
