@@ -321,10 +321,20 @@ mimir:
 # active series, check the
 # ingester ring for a stale member first (it shrinks each ingester's share of
 # the limit).
+#
+# The ingestion rate is a separate limit: Mimir's default is 10000 samples/s per
+# tenant (burst 200000), and a tenant over it gets HTTP 429 (discard reason
+# rate_limited); Alloy then backs off and its metrics arrive late or not at all.
+# spechtlabs ran at ~9-10k/s on 2026-11-29 and crossed 10k at ~05:40 on
+# 2026-11-30 (peak 12k/s): every specht-labs alert fed by metrics fired. 25000
+# is twice that peak; the burst lets Alloy's backlog drain after an outage.
+# homelab peaks at ~4.5k/s and keeps the default.
 runtimeConfig:
   overrides:
     spechtlabs:
       max_global_series_per_user: 600000
+      ingestion_rate: 25000
+      ingestion_burst_size: 500000
     # homelab (labk3s and the fleet's hosts) had the 150k default until
     # 2026-11-29, when labk3s grew from five to nine nodes (kubelet, cAdvisor,
     # Cilium, Hubble, node-exporter per node), got etcd metrics, and that
