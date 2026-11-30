@@ -390,6 +390,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # to fqdn:claude.ai
+    #   component:backstage depends on component:claude-code
+    - toFQDNs:
+        - matchName: claude.ai
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # to fqdn:github.com
     #   component:backstage depends on component:github
     - toFQDNs:
