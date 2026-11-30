@@ -264,6 +264,14 @@ spec:
         - ports:
             - port: "443"
               protocol: TCP
+    # to fqdn:token.actions.githubusercontent.com
+    #   component:argocd depends on component:github
+    - toFQDNs:
+        - matchName: token.actions.githubusercontent.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # its own pods
     - toEndpoints:
         - matchLabels:
@@ -402,6 +410,14 @@ spec:
     #   component:backstage depends on component:github
     - toFQDNs:
         - matchPattern: "*.githubusercontent.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:token.actions.githubusercontent.com
+    #   component:backstage depends on component:github
+    - toFQDNs:
+        - matchName: token.actions.githubusercontent.com
       toPorts:
         - ports:
             - port: "443"
@@ -1053,6 +1069,14 @@ spec:
     #   component:cluster-api-operator depends on component:github
     - toFQDNs:
         - matchPattern: "*.githubusercontent.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:token.actions.githubusercontent.com
+    #   component:cluster-api-operator depends on component:github
+    - toFQDNs:
+        - matchName: token.actions.githubusercontent.com
       toPorts:
         - ports:
             - port: "443"
@@ -2378,6 +2402,14 @@ spec:
     #   component:static-pages depends on component:github
     - toFQDNs:
         - matchPattern: "*.githubusercontent.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:token.actions.githubusercontent.com
+    #   component:static-pages depends on component:github
+    - toFQDNs:
+        - matchName: token.actions.githubusercontent.com
       toPorts:
         - ports:
             - port: "443"
