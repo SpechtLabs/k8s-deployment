@@ -104,10 +104,15 @@ hubble:
             includeFilters:
               - event_type:
                   - type: 5          # PolicyVerdict
-            # Cilium's own health checks: every node pair, all the time.
+            # Constant chatter, always in the agents' live buffer anyway:
+            # Cilium's own health checks (every node pair), and the LGTM
+            # components' memberlist gossip (~60% of the lines otherwise).
             excludeFilters:
               - source_identity: [4]
               - destination_identity: [4]
+              - source_pod: [lgtm/]
+                destination_pod: [lgtm/]
+                destination_port: ["7946"]
             aggregationInterval: 60s
             fieldAggregate:
               - node_name
@@ -115,11 +120,17 @@ hubble:
               - drop_reason_desc
               - traffic_direction
               - policy_match_type
+              # Labels: identity numbers get reused and some are per node,
+              # the labels are what a policy selects on (and what GuardBee
+              # judges a recorded flow by). One label set per identity, so
+              # longer lines, not more of them.
               - source.identity
               - source.namespace
+              - source.labels
               - source.workloads
               - destination.identity
               - destination.namespace
+              - destination.labels
               - destination.workloads
               # The address and DNS name, for the world: what a toFQDNs gap
               # needs. No source address (internet clients of the gateway).
@@ -127,8 +138,8 @@ hubble:
               - destination_names
               - l4.TCP.destination_port
               - l4.UDP.destination_port
-              - egress_allowed_by
-              - ingress_allowed_by
+              # Not *_allowed_by: its labels (policy uid) doubled each line,
+              # and the allowing policy follows from the endpoints.
               - egress_denied_by
               - ingress_denied_by
             fileMaxSizeMb: 10
