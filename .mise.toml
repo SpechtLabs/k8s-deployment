@@ -28,6 +28,11 @@ shellcheck = "0.11.0"
 # Pins GitHub Actions to commit SHAs (see the update-gha task)
 pinact = "5.0.2"
 
+# Judges a candidate CNP/CCNP against Hubble's recent flows before merge
+# (read-only; needs the Hubble Relay). Tags are v<cilium>-<n>: keep the
+# Cilium part in step with the clusters.
+"github:tchellomello/guardbee" = "1.20.4-7"
+
 # Strips the sops metadata in hack/ksops-stub (see the check-apps task)
 yq = "4.54.3"
 
