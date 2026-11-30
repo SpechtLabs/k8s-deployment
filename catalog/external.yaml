@@ -295,6 +295,25 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: claude-code
+  title: Claude Code
+  description: Anthropic's coding agent, an MCP client of Backstage's actions (/api/mcp-actions/v1). Its client_id is a client-ID metadata document at claude.ai, which Backstage's auth fetches on each sign-in.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:claude.ai
+    specht-labs.de/cilium-ports: tcp:443
+  tags: [third-party, mcp]
+  links:
+    - url: https://claude.ai/oauth/claude-code-client-metadata
+      title: Client metadata document
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: external-services
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: helm-chart-repositories
   title: Helm chart repositories
   description: The upstream Helm repositories (and the OCI registry) the apps' Kustomize helmCharts inflate their charts from. Argo CD's repo-server fetches them on render.

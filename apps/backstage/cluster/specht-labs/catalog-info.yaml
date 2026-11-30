@@ -58,6 +58,9 @@ spec:
     - component:github
     # The Grafana cards.
     - component:grafana-cloud
+    # MCP sign-in: auth.clientIdMetadataDocuments fetches the client's
+    # metadata document. Another MCP client brings its own host.
+    - component:claude-code
 ---
 apiVersion: backstage.io/v1alpha1
 kind: API
