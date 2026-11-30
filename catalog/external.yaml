@@ -273,7 +273,10 @@ metadata:
   title: GitHub
   description: Hosts the SpechtLabs repos. Argo CD pulls from them; Backstage discovers catalog entities and shows insights through the spechtlabs-backstage GitHub App.
   annotations:
-    specht-labs.de/cilium-dst: fqdn:github.com, fqdn:api.github.com, fqdn:*.githubusercontent.com
+    # Cilium's * matches one DNS label only: token.actions.githubusercontent.com
+    # (the Actions OIDC issuer, whose keys StaticPages checks uploads against)
+    # needs its own entry.
+    specht-labs.de/cilium-dst: fqdn:github.com, fqdn:api.github.com, fqdn:*.githubusercontent.com, fqdn:token.actions.githubusercontent.com
     specht-labs.de/cilium-ports: tcp:443
   tags: [third-party, git]
   links:
