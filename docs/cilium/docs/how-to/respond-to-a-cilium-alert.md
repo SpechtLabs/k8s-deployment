@@ -422,6 +422,8 @@ All of these go in `apps/cilium/base/helm-values.yaml` (labk3s: `apps/cilium/clu
 
 **Fires:** in audit mode, the agents let through flows in the last hour that the rendered policy doesn't allow. Fires at once, once per workload pair and direction; resolves an hour after the last such flow. Warning, group `specht-labs-cilium-policy`. A pair's counter starts at its first flow, which `increase()` can't see, so the rule counts series created within the hour with their whole value: a CronJob that runs once still shows up.
 
+ICMP alone doesn't fire it (since 2026-12-02): a pair counts only if the same node and destination namespace also had a TCP or UDP audit verdict in that hour (`hubble_flows_processed_total` by `protocol`). Lone ICMP error replies (an answer to a connection Cilium no longer tracks: Tailscale's port probes, a late reply to a Cloudflare or GitHub call) paged several times a day and aren't traffic a policy has to allow. Hubble's AUDIT verdicts and *Top pairs by AUDIT verdicts* still show them.
+
 **Impact:** none yet. Once audit mode is off, exactly these flows get dropped. This is the alert the [rollout](roll-out-the-default-deny.md) waits on.
 
 1. The labels say who and which way: `source_namespace`/`source` to `destination_namespace`/`destination`, `direction` (`egress` means the source's policy is missing the allow, `ingress` the destination's). A `reserved:` name (`reserved:world`, `reserved:host`, `reserved:remote-node`, `reserved:kube-apiserver`) is a [Cilium identity](../explanation/cilium-identities.md), not a workload.

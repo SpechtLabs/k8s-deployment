@@ -45,7 +45,7 @@ Group `specht-labs-cilium-policy`, the default-deny rollout:
 
 | Rule (uid) | Fires when | For | Severity |
 |---|---|---|---|
-| Network policy — default deny would drop traffic (`cil-policy-audit`) | `hubble_policy_verdicts_total{action="audit"}` grew in the last hour for a workload pair and direction (new series count whole) | 0s | warning |
+| Network policy — default deny would drop traffic (`cil-policy-audit`) | `hubble_policy_verdicts_total{action="audit"}` grew in the last hour for a workload pair and direction (new series count whole), on a node and destination namespace that also had a TCP or UDP audit verdict (ICMP alone doesn't fire) | 0s | warning |
 | Network policy — denied traffic rising (`cil-policy-denied-rise`) | `hubble_policy_verdicts_total{action="dropped"}` > 0.05/s for a pair, and new (none the day before) or 5x its daily rate | 10m | warning |
 
 Not covered here on purpose: crash-looping pods and NotReady nodes in general (`grafanaalertrules-platform.yaml`), and the identity count (no baseline; what it breaks is the policy map, which has its rule).

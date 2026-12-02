@@ -958,7 +958,7 @@ spec:
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-audit
       summary: 'labk3s: Default deny would drop {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
-      description: 'Policy audit mode let through {{ printf "%.0f" $values.A.Value }} flow(s) in the last hour that the rendered network policy (apps/cilium-network-policies) doesn''t allow: {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }}, {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog (consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update the policy pull request; don''t edit policies.yaml (docs/network-policies.md). For the port: `hubble observe --verdict AUDIT --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress); labk3s has no hubble-relay or Hubble UI. For reserved:world, hubble_flows_to_world_total by port for that source workload: IPs only, as labk3s has no DNS proxy, and its render turns fqdn: destinations into world on their ports. Resolves an hour after the last such flow.'
+      description: 'Policy audit mode let through {{ printf "%.0f" $values.A.Value }} flow(s) in the last hour that the rendered network policy (apps/cilium-network-policies) doesn''t allow: {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }}, {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog (consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update the policy pull request; don''t edit policies.yaml (docs/network-policies.md). For the port: `hubble observe --verdict AUDIT --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress); labk3s has no hubble-relay or Hubble UI. For reserved:world, hubble_flows_to_world_total by port for that source workload: IPs only, as labk3s has no DNS proxy, and its render turns fqdn: destinations into world on their ports. ICMP alone doesn''t fire this (a lone ICMP error reply is noise, see the query). Resolves an hour after the last such flow.'
     data:
     - refId: A
       relativeTimeRange:
@@ -974,15 +974,41 @@ spec:
           # Flows in the last hour per workload pair. A pair's counter starts at its first
           # flow, which increase() can't see: series created within the hour count with
           # their whole value, so a CronJob that runs once still shows up.
+          #
+          # Only where the same node and destination namespace also had a TCP or UDP
+          # audit verdict in that hour: a lone ICMP reply (an error answering a
+          # connection Cilium no longer tracks, such as Tailscale's port probes or a late
+          # reply to a Cloudflare or GitHub call) isn't traffic the policy has to allow,
+          # and it paged several times a day. hubble_policy_verdicts_total has no
+          # protocol label; hubble_flows_processed_total has, per node and destination
+          # namespace. Back-tested 2026-12-02: the ICMP-only alerts (external-dns,
+          # static-pages, the Tailscale proxies) drop out; a Mimir restart and the
+          # labk3s nightly drain still fire.
           sum by (source_namespace, source, destination_namespace, destination, direction) (
             (
-              increase(hubble_policy_verdicts_total{cluster="labk3s", action="audit"}[1h])
-              and hubble_policy_verdicts_total{cluster="labk3s", action="audit"} offset 1h
+              (
+                increase(hubble_policy_verdicts_total{cluster="labk3s", action="audit"}[1h])
+                and hubble_policy_verdicts_total{cluster="labk3s", action="audit"} offset 1h
+              )
+              or
+              (
+                last_over_time(hubble_policy_verdicts_total{cluster="labk3s", action="audit"}[1h])
+                unless hubble_policy_verdicts_total{cluster="labk3s", action="audit"} offset 1h
+              )
             )
-            or
+            and on (node, destination_namespace)
             (
-              last_over_time(hubble_policy_verdicts_total{cluster="labk3s", action="audit"}[1h])
-              unless hubble_policy_verdicts_total{cluster="labk3s", action="audit"} offset 1h
+              sum by (node, destination_namespace) (
+                (
+                  increase(hubble_flows_processed_total{cluster="labk3s", verdict="AUDIT", protocol!~"ICMP.*"}[1h])
+                  and hubble_flows_processed_total{cluster="labk3s", verdict="AUDIT", protocol!~"ICMP.*"} offset 1h
+                )
+                or
+                (
+                  last_over_time(hubble_flows_processed_total{cluster="labk3s", verdict="AUDIT", protocol!~"ICMP.*"}[1h])
+                  unless hubble_flows_processed_total{cluster="labk3s", verdict="AUDIT", protocol!~"ICMP.*"} offset 1h
+                )
+              ) > 0
             )
           )
         instant: true
