@@ -30,3 +30,6 @@ spec:
     - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
+    # The slo-sync Job's alpine image installs curl, jq and python3 with apk
+    # at start (slos/slo-sync-job.yaml).
+    - component:alpine-packages

@@ -314,6 +314,25 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: alpine-packages
+  title: Alpine package mirror
+  description: Alpine Linux's package CDN. Jobs built on the plain alpine image install their tools from it with apk at start (grafana-operator's slo-sync).
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:dl-cdn.alpinelinux.org
+    specht-labs.de/cilium-ports: tcp:443
+  tags: [third-party, packages]
+  links:
+    - url: https://dl-cdn.alpinelinux.org/alpine/
+      title: dl-cdn.alpinelinux.org
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: external-services
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: helm-chart-repositories
   title: Helm chart repositories
   description: The upstream Helm repositories (and the OCI registry) the apps' Kustomize helmCharts inflate their charts from. Argo CD's repo-server fetches them on render.
