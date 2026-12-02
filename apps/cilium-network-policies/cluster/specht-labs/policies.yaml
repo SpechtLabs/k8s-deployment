@@ -1709,6 +1709,14 @@ spec:
               protocol: TCP
             - port: "6443"
               protocol: TCP
+    # to fqdn:dl-cdn.alpinelinux.org
+    #   component:grafana-operator depends on component:alpine-packages
+    - toFQDNs:
+        - matchName: dl-cdn.alpinelinux.org
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
     # its own pods
     - toEndpoints:
         - matchLabels:
