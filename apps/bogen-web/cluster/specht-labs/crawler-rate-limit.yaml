@@ -1,0 +1,41 @@
+# Crawlers get a small request budget, so a burst of them can't slow the site
+# for visitors. On 2026-12-04 Meta's meta-webindexer fetched up to 158
+# requests a minute from tunnel-hornberg, and one Apache pod answered 14 KB
+# images in 4 s while it did. robots.txt (in the site's repository) asks
+# crawlers to slow down; this enforces it for the ones that don't listen.
+#
+# The limit is local: each of the shared Gateway's Envoy pods (one per worker,
+# six today) counts on its own, so the site-wide budget is about six times the
+# figure here. Each rule has its own bucket, so one crawler family can't use
+# up another's. A request over the limit gets a 429 from Envoy and never
+# reaches the pod. Search engines that crawl politely (Googlebot, bingbot) and
+# link previews (facebookexternalhit) are not limited.
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: crawler-rate-limit
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: bogen-web
+  rateLimit:
+    type: Local
+    local:
+      rules:
+        - clientSelectors:
+            - headers:
+                - name: User-Agent
+                  type: RegularExpression
+                  value: ".*(meta-webindexer|meta-externalagent).*"
+          limit:
+            requests: 6
+            unit: Minute
+        - clientSelectors:
+            - headers:
+                - name: User-Agent
+                  type: RegularExpression
+                  value: ".*(GPTBot|ClaudeBot|Bytespider|Amazonbot|PetalBot|AhrefsBot|SemrushBot|MJ12bot|DotBot).*"
+          limit:
+            requests: 6
+            unit: Minute

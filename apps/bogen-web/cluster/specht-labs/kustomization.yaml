@@ -5,3 +5,4 @@ namespace: bogen-web
 resources:
   - ../../base
   - httproute.yaml
+  - crawler-rate-limit.yaml
