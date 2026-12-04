@@ -151,12 +151,16 @@ collectors:
       - clustered
       - statefulset
     alloy:
+      # Its memory is the WAL's series (about 400k on 2026-12-04). Go keeps
+      # the heap under 90% of the limit (GOMEMLIMIT), and at 1Gi the heap sat
+      # at that cap: garbage collection took over 80% of 2.8 cores, starving
+      # pods on the same node. The request reserves what it actually uses.
       resources:
         requests:
           cpu: 100m
-          memory: 128Mi
+          memory: 1Gi
         limits:
-          memory: 1Gi             # 512Mi: peaked 504Mi, OOM-looped (WAL replay at ~2.7 cores)
+          memory: 2Gi             # 512Mi: OOM-looped on WAL replay; 1Gi: GC-bound at ~400k series
     configReloader:
       resources:
         requests:
