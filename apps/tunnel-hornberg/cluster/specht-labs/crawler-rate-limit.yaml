@@ -5,11 +5,13 @@
 # crawlers to slow down; this enforces it for the ones that don't listen.
 #
 # The limit is local: each of the shared Gateway's Envoy pods (one per worker,
-# six today) counts on its own, so the site-wide budget is about six times the
-# figure here. Each rule has its own bucket, so one crawler family can't use
-# up another's. A request over the limit gets a 429 from Envoy and never
-# reaches the pod. Search engines that crawl politely (Googlebot, bingbot) and
-# link previews (facebookexternalhit) are not limited.
+# six today) counts on its own, so 3 a minute per pod is about 18 a minute
+# site-wide. The figure is also the most a crawler can land at once on each
+# Envoy pod, which matters because Meta sends its requests in bursts. Each
+# rule has its own bucket, so one crawler family can't use up another's. A
+# request over the limit gets a 429 from Envoy and never reaches the site's
+# pods. Search engines that crawl politely (Googlebot, bingbot) and link
+# previews (facebookexternalhit) are not limited.
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
 metadata:
@@ -29,7 +31,7 @@ spec:
                   type: RegularExpression
                   value: ".*(meta-webindexer|meta-externalagent).*"
           limit:
-            requests: 6
+            requests: 3
             unit: Minute
         - clientSelectors:
             - headers:
@@ -37,5 +39,5 @@ spec:
                   type: RegularExpression
                   value: ".*(GPTBot|ClaudeBot|Bytespider|Amazonbot|PetalBot|AhrefsBot|SemrushBot|MJ12bot|DotBot).*"
           limit:
-            requests: 6
+            requests: 3
             unit: Minute

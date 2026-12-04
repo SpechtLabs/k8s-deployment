@@ -5,7 +5,11 @@ metadata:
   labels:
     app.kubernetes.io/name: tunnel-hornberg
 spec:
-  replicas: 1
+  # Two pods on different nodes share a crawler burst (Meta sent about 40
+  # requests in one second on 2026-12-04, and one pod answered them 1-4s
+  # late) and keep the site up while a node drains. Sessions in /tmp are per
+  # pod, which is fine: the site is a read-only archive with login blocked.
+  replicas: 2
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -21,6 +25,13 @@ spec:
       # nothing to escalate with. No API credentials, no service discovery
       # environment, no root, no capabilities, no writable image.
       automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: tunnel-hornberg
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
