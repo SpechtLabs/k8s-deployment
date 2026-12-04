@@ -76,7 +76,9 @@ hubble:
       - tcp:labelsContext=source_namespace,destination_namespace
       - flow:labelsContext=source_namespace,destination_namespace
       - icmp:labelsContext=source_namespace,destination_namespace
-      - port-distribution
+      # No port-distribution: Cilium takes some of the nodes' public traffic
+      # for new connections, so it labelled clients' random ports, and its
+      # series grew with every visitor (54k of them, 2026-12-04).
       - http
       # Policy verdicts per workload pair: what the network policy
       # (apps/cilium-network-policies) allows, drops, and, in audit mode,
@@ -88,6 +90,17 @@ hubble:
     # Scraped by grafana-k8s-monitoring's Alloy (prometheusOperatorObjects).
     serviceMonitor:
       enabled: true
+      # flows-to-world without a source workload is the nodes' own traffic,
+      # mostly replies to the public gateway's clients that Cilium takes for
+      # new connections: a series per client IP and random port, growing
+      # with every visitor (60k series and 8k samples/s by 2026-12-04, with
+      # Alloy at 2 cores). Pod network policy never applies to it, so it
+      # isn't stored; flows from workloads keep their port and destination.
+      # The agents still hold the series until they restart.
+      metricRelabelings:
+        - sourceLabels: [__name__, source_namespace]
+          regex: "hubble_flows_to_world_total;"
+          action: drop
   # Flow history beyond the agents' ring buffer (minutes): each agent writes
   # its policy-verdict events (one per new connection) to a file on its node,
   # grafana-k8s-monitoring's alloy-logs ships it to Loki ({job="cilium/hubble-flows"}).

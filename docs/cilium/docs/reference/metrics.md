@@ -61,12 +61,12 @@ Each entry in `hubble.metrics.enabled` is one metric family with its options. Co
 | `tcp` | `hubble_tcp_flags_total` | `flag`, `family`, namespaces |
 | `flow` | `hubble_flows_processed_total` | `type`, `subtype`, `verdict`, namespaces |
 | `icmp` | `hubble_icmp_total` | `family`, `type`, namespaces |
-| `port-distribution` | `hubble_port_distribution_total` | `protocol`, `port` |
+| `port-distribution` | `hubble_port_distribution_total` | labk3s only. Turned off on specht-labs on 2026-12-04: Cilium takes some of the nodes' public traffic for new connections, so it labelled every client's random port |
 | `http` | `hubble_http_requests_total`, `..._responses_total`, `..._request_duration_seconds` | empty: no L7 visibility on this cluster |
 | `policy` | `hubble_policy_verdicts_total` | `action` (`forwarded`, `dropped`, `audit`, ...), `direction`, `match`, `source`, `destination` (a workload name, or a reserved identity such as `reserved:world`), namespaces |
-| `flows-to-world` | `hubble_flows_to_world_total` | `verdict`, `protocol`, `port`, `destination` (the DNS name, else the IP), `source_namespace`, `source_workload`. `any-drop` counts drops for any reason, not only policy |
+| `flows-to-world` | `hubble_flows_to_world_total` | `verdict`, `protocol`, `port`, `destination` (the DNS name, else the IP), `source_namespace`, `source_workload`. `any-drop` counts drops for any reason, not only policy. On specht-labs, Alloy drops the series with no `source_namespace` (the nodes' own traffic, a series per client) when it scrapes |
 
-Two things to keep in mind when you query them:
+Things to keep in mind when you query them:
 
 - On a DNS **response** the source is CoreDNS and the destination the pod that asked, so `hubble_dns_responses_total{source}` is `kube-system`. Group responses by `destination` for the client namespace; queries by `source`.
 - `hubble_dns_*`, `hubble_policy_verdicts_total` and the names in `hubble_flows_to_world_total` exist only once the default deny is applied. Hubble sees DNS only at the DNS proxy, and a policy verdict only where a policy selects the pod. Before that, flows to the world carry IPs.
