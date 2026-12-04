@@ -5,7 +5,12 @@ metadata:
   labels:
     app.kubernetes.io/name: bogen-web
 spec:
-  replicas: 1
+  # Two pods on different nodes: a gallery page loads about 20 images at once,
+  # and one Apache pod took 3-6s to serve them (2026-12-04). Two also keep the
+  # site up while a node drains. Sessions in /tmp are per pod, which is fine:
+  # the site is a read-only archive with login blocked, so nothing depends on
+  # a session surviving between pods.
+  replicas: 2
   revisionHistoryLimit: 3
   selector:
     matchLabels:
@@ -21,6 +26,13 @@ spec:
       # nothing to escalate with. No API credentials, no service discovery
       # environment, no root, no capabilities, no writable image.
       automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: bogen-web
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: true
