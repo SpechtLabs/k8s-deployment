@@ -155,10 +155,6 @@ configs:
       git:
         repository: SpechtLabs/golint-sl
 
-    - domain: gold-specht.de
-      git:
-        repository: SpechtLabs/GoldSpecht
-
     - domain: granary.specht-labs.de
       git:
         repository: SpechtLabs/granary
