@@ -45,7 +45,7 @@ spec:
           # Pinned by digest so a new image is an explicit, reviewed rollout
           # (Renovate bumps the digest) instead of whatever :latest was when
           # the pod last happened to restart.
-          image: ghcr.io/fam-kienzler/bogen-blog:latest@sha256:630883e469f83a5951b504c2a42d8449d39b20bc24a8dd98fa1b60e702178a9c
+          image: ghcr.io/fam-kienzler/bogen-blog:latest@sha256:e1862a43905e28f2a36849fd830824ed1cb26f695412bff793892a56834e88d1
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
