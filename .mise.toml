@@ -9,7 +9,7 @@ idiomatic_version_file_enable_tools = []
 
 [tools]
 age = "1.4.0"
-argocd = "3.6.4"
+argocd = "3.6.6"
 clusterctl = "1.15.0"
 helm = "4.3.3"
 kubeconform = "0.8.0"
