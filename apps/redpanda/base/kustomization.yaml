@@ -5,7 +5,7 @@ namespace: redpanda
 helmCharts:
   - name: redpanda
     repo: https://charts.redpanda.com
-    version: 26.3.1
+    version: 26.3.2
     releaseName: redpanda
     namespace: redpanda
     valuesFile: helm-values.yaml
