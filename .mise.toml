@@ -34,7 +34,7 @@ pinact = "5.0.2"
 "github:tchellomello/guardbee" = "1.20.4-7"
 
 # Strips the sops metadata in hack/ksops-stub (see the check-apps task)
-yq = "4.54.3"
+yq = "4.55.1"
 
 [env]
 KUBECONFIG = "{{env.HOME}}/.kube/configs/specht-labs"
