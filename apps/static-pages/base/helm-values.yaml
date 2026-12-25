@@ -190,3 +190,7 @@ configs:
     - domain: unifi-cli.specht-labs.de
       git:
         repository: SpechtLabs/unifi-cli
+
+    - domain: ai-gateway.specht-labs.de
+      git:
+        repository: SpechtLabs/ai-gateway
