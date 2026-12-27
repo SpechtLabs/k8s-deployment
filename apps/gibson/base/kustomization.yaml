@@ -18,4 +18,4 @@ configMapGenerator:
 # with the soundtrack (ssh specht-labs.de music); don't go below it.
 images:
   - name: ghcr.io/spechtlabs/gibson
-    newTag: 0.1.3
+    newTag: 0.1.4
