@@ -194,3 +194,11 @@ configs:
     - domain: aigw.specht-labs.de
       git:
         repository: SpechtLabs/ai-gateway
+
+    - domain: sleeve.specht-labs.de
+      git:
+        repository: SpechtLabs/sleeve
+        
+    - domain: jacket.specht-labs.de
+      git:
+        repository: SpechtLabs/jacket
