@@ -202,3 +202,7 @@ configs:
     - domain: jacket.specht-labs.de
       git:
         repository: SpechtLabs/jacket
+
+    - domain: needle.specht-labs.de
+      git:
+        repository: SpechtLabs/needle
