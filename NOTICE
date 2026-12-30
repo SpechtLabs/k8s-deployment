@@ -1,0 +1,10 @@
+k8s-deployment
+Copyright 2026 Specht Labs
+
+This repository includes a modified copy of the example Grafana dashboard from
+Argo CD (https://github.com/argoproj/argo-cd, examples/dashboard.json):
+
+  components/grafana-dashboards/kubernetes-infra-apps/argocd-dashboard.json
+
+Copyright 2017-2018 The Argo Authors
+Licensed under the Apache License, Version 2.0. See the LICENSE file.
