@@ -1,0 +1,7 @@
+// Who gets which models. Everybody who can sign in at tsidp is on the
+// tailnet, and gets every model.
+policy gateway.access: GatewayAccess@1
+
+when true {
+  models(reason: everyone, names: ["*"])
+}

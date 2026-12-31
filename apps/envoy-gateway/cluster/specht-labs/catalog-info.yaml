@@ -64,7 +64,7 @@ kind: Resource
 metadata:
   name: tailnet-gateway
   title: tailnet Gateway
-  description: The tailnet-only Gateway (*.k8s.specht-labs.de), behind the Tailscale Services svc:lgtm, svc:argocd and svc:backstage.
+  description: The tailnet-only Gateway (*.k8s.specht-labs.de), behind the Tailscale Services svc:lgtm, svc:argocd, svc:backstage and svc:aigw.
   annotations:
     argocd/app-name: envoy-gateway
     backstage.io/kubernetes-namespace: envoy-gateway-system

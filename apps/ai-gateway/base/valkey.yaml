@@ -1,0 +1,102 @@
+# Valkey for the gateway: what a person spent in each window, the requests in
+# flight, and the usage events on their way to Postgres. Without cluster mode,
+# as the gateway requires.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: aigw-valkey
+  labels:
+    app.kubernetes.io/name: aigw-valkey
+spec:
+  serviceName: aigw-valkey
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aigw-valkey
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aigw-valkey
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        # The image's valkey user.
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: valkey
+          image: valkey/valkey:9.2-alpine
+          args: [/etc/valkey/valkey.conf]
+          ports:
+            - name: valkey
+              containerPort: 6379
+          # Resource policy: requests + a memory limit, no CPU limit. The
+          # limit leaves room above maxmemory for the rewrite of the
+          # append-only file.
+          resources:
+            requests:
+              cpu: 20m
+              memory: 64Mi
+            limits:
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            tcpSocket:
+              port: valkey
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: valkey
+            periodSeconds: 10
+            failureThreshold: 6
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/valkey
+              readOnly: true
+            - name: auth
+              mountPath: /etc/valkey-auth
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: aigw-valkey
+        - name: auth
+          secret:
+            secretName: aigw-valkey-auth
+            items:
+              - key: auth.conf
+                path: auth.conf
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        # Hetzner volumes are 10 GiB minimum.
+        storageClassName: hcloud-volumes
+        resources:
+          requests:
+            storage: 10Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aigw-valkey
+  labels:
+    app.kubernetes.io/name: aigw-valkey
+spec:
+  selector:
+    app.kubernetes.io/name: aigw-valkey
+  ports:
+    - name: valkey
+      port: 6379
+      targetPort: valkey

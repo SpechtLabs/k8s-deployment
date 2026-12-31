@@ -1,0 +1,120 @@
+# One replica: the worker's jobs and the web UI run in the same process, and
+# every replica would hold their connections to Postgres. A rollout starts the
+# new pod first and lets the old one finish its open streams.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aigw
+  labels:
+    app.kubernetes.io/name: aigw
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aigw
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aigw
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than server.drainTimeout in aigw.yaml (10m), so open streams
+      # end before the pod is killed.
+      terminationGracePeriodSeconds: 660
+      containers:
+        - name: aigw
+          image: ghcr.io/spechtlabs/ai-gateway
+          # --migrate brings the tables up to date before the process answers.
+          args: [all, --migrate, --config, /etc/aigw/aigw.yaml]
+          env:
+            # The password of the login CNPG creates for the database's owner.
+            - name: AIGW_POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aigw-db-app
+                  key: password
+            - name: AIGW_REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: aigw-valkey-auth
+                  key: password
+            - name: OTEL_SERVICE_NAME
+              value: aigw
+          # ANTHROPIC_API_KEY, AIGW_SEALING_KEY and the tsidp client
+          # (AIGW_OIDC_CLIENT_ID, AIGW_OIDC_CLIENT_SECRET), from the overlay.
+          envFrom:
+            - secretRef:
+                name: aigw
+          ports:
+            - name: http
+              containerPort: 8080
+          # Resource policy: requests + a memory limit, no CPU limit. The
+          # memory covers server.maxBufferedMiB (256) of request bodies.
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 768Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          startupProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+            failureThreshold: 6
+          # Gives Envoy time to take the pod out before it stops accepting
+          # connections.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /etc/aigw
+              readOnly: true
+            - name: policies
+              mountPath: /etc/aigw-policies
+              readOnly: true
+            - name: db-ca
+              mountPath: /etc/aigw-db-ca
+              readOnly: true
+      volumes:
+        # aigw.yaml and the Sigil policies, both from the overlay.
+        - name: config
+          configMap:
+            name: aigw-config
+        - name: policies
+          configMap:
+            name: aigw-policies
+        # The authority CNPG signed the database's certificate with.
+        - name: db-ca
+          secret:
+            secretName: aigw-db-ca
+            items:
+              - key: ca.crt
+                path: ca.crt

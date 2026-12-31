@@ -7,6 +7,7 @@
 #                           path-routed (*.k8s.specht-labs.de, lgtm.<tailnet>)
 #   svc:argocd     tcp:443  argocd.k8s.specht-labs.de (TLS passthrough)
 #   svc:backstage  tcp:443  backstage.k8s.specht-labs.de (HTTPS)
+#   svc:aigw       tcp:443  aigw.k8s.specht-labs.de (HTTPS)
 #
 # One Kubernetes Service per Tailscale Service: the proxies DNAT a VIP to one
 # ClusterIP, and kube-proxy only forwards the ports listed, so each VIP offers
@@ -110,6 +111,40 @@ metadata:
     # (the legacy .alpha. one needs --enable-legacy-annotation-prefix).
     external-dns.kubernetes.io/hostname: backstage.k8s.specht-labs.de
     external-dns.kubernetes.io/target: "100.93.117.9"
+spec:
+  type: LoadBalancer
+  loadBalancerClass: tailscale
+  allocateLoadBalancerNodePorts: false
+  selector:
+    app.kubernetes.io/component: proxy
+    app.kubernetes.io/managed-by: envoy-gateway
+    app.kubernetes.io/name: envoy
+    gateway.envoyproxy.io/owning-gateway-name: tailnet
+    gateway.envoyproxy.io/owning-gateway-namespace: envoy-gateway-system
+  ports:
+    - name: https
+      protocol: TCP
+      port: 443
+      targetPort: 10443
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: tailnet-aigw
+  namespace: envoy-gateway-system
+  annotations:
+    tailscale.com/proxy-group: tailnet-ingress
+    tailscale.com/hostname: aigw
+    tailscale.com/tags: tag:k8s
+    # No external-dns annotations yet: the record has to be an A record pinned
+    # to svc:aigw's VIP, which Tailscale assigns when the operator creates the
+    # Service (the status also carries the MagicDNS hostname, which
+    # external-dns would publish as a conflicting CNAME). Until it is pinned,
+    # aigw.k8s.specht-labs.de falls to the *.k8s wildcard, svc:lgtm, which
+    # offers tcp:80 only. Read the VIP (`tailscale status` or the admin
+    # console's Services page) and add, as on the Services above:
+    #   external-dns.kubernetes.io/hostname: aigw.k8s.specht-labs.de
+    #   external-dns.kubernetes.io/target: "<VIP>"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale

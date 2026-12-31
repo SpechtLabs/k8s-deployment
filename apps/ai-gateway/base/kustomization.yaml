@@ -1,0 +1,25 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ai-gateway
+
+# The AI gateway (github.com/SpechtLabs/ai-gateway) as one process: `aigw all`
+# answers inference requests, serves the web UI and runs the worker's jobs.
+# Upstream's own Kustomize base (deploy/kubernetes/base) runs the three roles
+# apart with three replicas of the first, which is more than this cluster
+# needs. Moving to it later needs no change to the data.
+resources:
+  - deployment.yaml
+  - service.yaml
+  - postgres-cluster.yaml
+  - valkey.yaml
+
+configMapGenerator:
+  - name: aigw-valkey
+    files:
+      - valkey.conf
+
+# The release to run. Renovate's kustomize manager bumps newTag for each new
+# vX.Y.Z of SpechtLabs/ai-gateway.
+images:
+  - name: ghcr.io/spechtlabs/ai-gateway
+    newTag: v0.1.0

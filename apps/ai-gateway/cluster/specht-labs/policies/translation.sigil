@@ -1,0 +1,16 @@
+// Which format may reach the upstream. Anthropic speaks Messages. Programs
+// that speak one of OpenAI's two formats are translated, and a pair no rule
+// names is refused.
+policy gateway.translation: GatewayTranslation@1
+
+when from == to {
+  pass(reason: same_format)
+}
+
+when from == responses and to == messages {
+  translate(reason: codex_on_claude, with: responses_to_messages)
+}
+
+when from == chat and to == messages {
+  translate(reason: chat_clients_on_claude, with: chat_to_messages)
+}

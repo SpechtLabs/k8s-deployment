@@ -1,0 +1,23 @@
+# Traces go to the cluster's Alloy receiver over OTLP (gRPC). Metrics are
+# scraped: Alloy's annotation autodiscovery asks the pod itself for /metrics,
+# which the gateway only answers for requests that don't come through its
+# public host name. Neither carries a prompt or an answer. Logs stay on
+# stdout, where Alloy collects them like every pod's.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aigw
+spec:
+  template:
+    metadata:
+      annotations:
+        k8s.grafana.com/scrape: "true"
+        k8s.grafana.com/metrics.portNumber: "8080"
+        k8s.grafana.com/metrics.path: "/metrics"
+        k8s.grafana.com/metrics.scheme: "http"
+    spec:
+      containers:
+        - name: aigw
+          env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: http://grafana-k8s-monitoring-alloy-receiver.monitoring.svc.cluster.local:4317

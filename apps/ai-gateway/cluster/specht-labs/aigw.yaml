@@ -1,0 +1,120 @@
+# The gateway's configuration: what exists. Who gets which model, where it runs
+# and what a person may spend are the Sigil policies in policies/.
+# Reference: https://aigw.specht-labs.de/reference/configuration.html
+#
+# No secret is a value here: env://NAME reads the variable NAME, which the
+# Deployment takes from a Secret.
+
+server:
+  publicURL: "https://aigw.k8s.specht-labs.de"
+  maxBufferedMiB: 256                    # the pod's memory limit is 768Mi
+
+state:
+  redis:
+    address: "aigw-valkey:6379"
+    password: "env://AIGW_REDIS_PASSWORD"
+
+store:
+  postgres:
+    address: "aigw-db-rw:5432"
+    database: aigw
+    username: aigw
+    password: "env://AIGW_POSTGRES_PASSWORD"
+    # CNPG's own authority signed the server's certificate, for this name.
+    tls: verify-full
+    ca: "file:///etc/aigw-db-ca/ca.crt"
+    # One process with one login: `aigw all --migrate` changes the tables.
+    migrate: auto
+  content: none                          # no prompt and no answer is stored
+
+admin:
+  support: { name: "SpechtLabs/ai-gateway", url: "https://github.com/SpechtLabs/ai-gateway/issues" }
+
+sealing:                                 # protects encrypted reasoning on its way through the clients
+  active: "2027-01"
+  keys:
+    - { id: "2027-01", secret: "env://AIGW_SEALING_KEY" }
+
+auth:
+  # tsidp, the tailnet's OIDC provider, public through Funnel. The web UI and
+  # `aigw login` sign in with the one client registered there, with the
+  # redirect addresses
+  #   https://aigw.k8s.specht-labs.de/auth/callback
+  #   http://localhost:8765/callback
+  login:
+    issuer: tsidp
+    clientID: "${AIGW_OIDC_CLIENT_ID}"
+    clientSecret: "env://AIGW_OIDC_CLIENT_SECRET"
+    scopes: [openid, email, profile]
+  # tsidp's access tokens aren't JWTs, so the command line sends the ID token.
+  cli:
+    token: id
+  issuers:
+    - name: tsidp
+      issuer: "https://idp.sphinx-map.ts.net"
+      audiences: ["${AIGW_OIDC_CLIENT_ID}"]
+      userClaim: sub
+      nameClaim: email
+      groupsClaim: groups                # extraClaims in the tailnet policy (SpechtLabs/homelab)
+      maxTokenAge: 2h
+  # group:admins get "aigw-admins" from the tailnet policy's grant
+  # grant-tsidp-aigw-admins.
+  adminGroups: [aigw-admins]
+
+upstreams:
+  anthropic:
+    type: anthropic
+    apiKey: "env://ANTHROPIC_API_KEY"
+    residency: global
+    models:                              # US dollars per million tokens
+      - model: claude-fable-5-2
+        price: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10, cacheWrite1h: 16 }
+      - model: claude-opus-5-5
+        price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, cacheWrite1h: 8 }
+      - model: claude-sonnet-5-5
+        price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 }
+      - model: claude-haiku-5-5
+        price:
+          input: 0.1
+          output: 0.5
+          cacheRead: 0.01
+          cacheWrite: 0.125
+          cacheWrite1h: 0.2
+          tiers:
+            - { aboveInputTokens: 100000, input: 0.5, output: 2.5, cacheRead: 0.05, cacheWrite: 0.625, cacheWrite1h: 1 }
+
+# US dollars per user and week. The one API key pays for everybody, so this is
+# what a runaway script can cost before the gateway stops it.
+budgets:
+  - name: weekly
+    window: { type: fixed, every: week, start: monday, timezone: Europe/Berlin }
+    default: 50
+
+spendAlerts:                             # everyone together
+  - { every: month, warnAt: 150, alertAt: 250 }
+
+secrets: { mode: flag }
+telemetry: { content: none }
+
+policies: /etc/aigw-policies
+
+clients:
+  gateway: "https://aigw.k8s.specht-labs.de"
+
+models:
+  - name: claude-fable-5-2
+    displayName: Claude Fable 5.2
+    description: Anthropic's most capable model, for the hardest reasoning and long agentic work.
+    metadata: { priority: 365 }
+  - name: claude-opus-5-5
+    displayName: Claude Opus 5.5
+    description: For hard problems and large changes across a codebase.
+    metadata: { priority: 380 }
+  - name: claude-sonnet-5-5
+    displayName: Claude Sonnet 5.5
+    description: Fast and capable. The everyday model for coding and agents.
+    metadata: { priority: 375, defaultFor: [claude] }
+  - name: claude-haiku-5-5
+    displayName: Claude Haiku 5.5
+    description: The cheapest and fastest Claude, for small tasks and sub-agents.
+    metadata: { priority: 355 }
