@@ -52,7 +52,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -126,7 +126,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -190,7 +190,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: cilium
@@ -253,7 +253,7 @@ spec:
     condition: B
     for: 0s
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -327,7 +327,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -386,7 +386,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -454,7 +454,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: cilium
@@ -519,7 +519,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -578,7 +578,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -637,7 +637,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -696,7 +696,7 @@ spec:
     condition: B
     for: 0s
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -755,7 +755,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -814,7 +814,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -873,7 +873,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -947,9 +947,9 @@ spec:
   - uid: cil-policy-audit-lab
     title: Network policy (labk3s) — default deny would drop traffic
     condition: B
-    for: 0s
+    for: 2h
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium
@@ -958,7 +958,7 @@ spec:
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/component/cilium/how-to/respond-to-a-cilium-alert/#cil-policy-audit
       summary: 'labk3s: Default deny would drop {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }} ({{ $labels.direction }})'
-      description: 'Policy audit mode let through {{ printf "%.0f" $values.A.Value }} flow(s) in the last hour that the rendered network policy (apps/cilium-network-policies) doesn''t allow: {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }}, {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog (consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update the policy pull request; don''t edit policies.yaml (docs/network-policies.md). For the port: `hubble observe --verdict AUDIT --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress); labk3s has no hubble-relay or Hubble UI. For reserved:world, hubble_flows_to_world_total by port for that source workload: IPs only, as labk3s has no DNS proxy, and its render turns fqdn: destinations into world on their ports. ICMP alone doesn''t fire this (a lone ICMP error reply is noise, see the query). Resolves an hour after the last such flow.'
+      description: 'Policy audit mode let through {{ printf "%.0f" $values.A.Value }} flow(s) in the last hour that the rendered network policy (apps/cilium-network-policies) doesn''t allow: {{ with $labels.source_namespace }}{{ . }}/{{ end }}{{ or $labels.source "unknown" }} → {{ with $labels.destination_namespace }}{{ . }}/{{ end }}{{ or $labels.destination "unknown" }}, {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog (consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update the policy pull request; don''t edit policies.yaml (docs/network-policies.md). For the port: `hubble observe --verdict AUDIT --last 1000` in the agent on the source pod''s node (egress) or the destination''s (ingress); labk3s has no hubble-relay or Hubble UI. For reserved:world, hubble_flows_to_world_total by port for that source workload: IPs only, as labk3s has no DNS proxy, and its render turns fqdn: destinations into world on their ports. ICMP alone doesn''t fire this (a lone ICMP error reply is noise, see the query). Fires once the pair has kept doing it for 2h. Resolves an hour after the last such flow.'
     data:
     - refId: A
       relativeTimeRange:
@@ -973,7 +973,7 @@ spec:
         expr: |-
           # Flows in the last hour per workload pair. A pair's counter starts at its first
           # flow, which increase() can't see: series created within the hour count with
-          # their whole value, so a CronJob that runs once still shows up.
+          # their whole value.
           #
           # Only where the same node and destination namespace also had a TCP or UDP
           # audit verdict in that hour: a lone ICMP reply (an error answering a
@@ -981,9 +981,12 @@ spec:
           # reply to a Cloudflare or GitHub call) isn't traffic the policy has to allow,
           # and it paged several times a day. hubble_policy_verdicts_total has no
           # protocol label; hubble_flows_processed_total has, per node and destination
-          # namespace. Back-tested 2026-12-02: the ICMP-only alerts (external-dns,
-          # static-pages, the Tailscale proxies) drop out; a Mimir restart and the
-          # labk3s nightly drain still fire.
+          # namespace.
+          #
+          # for: 2h, over the 1h window: replaced pods (a rollout, the labk3s nightly
+          # drain) leave clients dialing old pod IPs for a moment, which Cilium sees as
+          # reserved:world. Those pairs last up to 80 min (back-tested 2026-12-31 over
+          # 14 days). A flow that runs less often than hourly stays on the dashboard.
           sum by (source_namespace, source, destination_namespace, destination, direction) (
             (
               (
@@ -1047,7 +1050,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: cilium

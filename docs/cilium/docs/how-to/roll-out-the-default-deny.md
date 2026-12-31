@@ -56,7 +56,7 @@ From this moment, audit mode or not, two things change for every pod outside kub
 
 For a week or more:
 
-- **The alert.** *Network policy — default deny would drop traffic* fires once per workload pair and direction that audit mode let through; [its runbook section](respond-to-a-cilium-alert.md#cil-policy-audit) covers the fix. It also catches a one-off CronJob.
+- **The alert.** *Network policy — default deny would drop traffic* fires once per workload pair and direction that audit mode has let through for 2 hours; [its runbook section](respond-to-a-cilium-alert.md#cil-policy-audit) covers the fix. It doesn't catch a job that runs less often than hourly: check *Top pairs by AUDIT verdicts* for those.
 - **The dashboard.** The *Rollout status* and *Top workload pairs* rows on [Cilium / Network policy](https://spechtlabs.grafana.net/d/cilium-network-policy): *Top pairs by AUDIT verdicts (would be dropped)* over the last 7 days is your to-do list, and *Dropped or AUDIT flows to the world by workload* names the external destinations.
 - **The flows**, for the port of a pair:
 

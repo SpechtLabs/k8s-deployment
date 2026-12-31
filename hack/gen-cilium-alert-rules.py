@@ -55,7 +55,7 @@ def q(s):
 
 
 def rule(cl, uid, title, sev, service, for_, expr, op, thr, summary, desc, rng=600,
-         nodata="OK", execerr="Error", comment=None, category="health"):
+         nodata="OK", execerr="KeepLast", comment=None, category="health"):
     if cl.lab:
         ruid = uid + "-lab"
         title = title.replace("Cilium — ", "Cilium (labk3s) — ").replace("Network policy — ", "Network policy (labk3s) — ")
@@ -93,7 +93,7 @@ def rule(cl, uid, title, sev, service, for_, expr, op, thr, summary, desc, rng=6
     out.append("        expr: |-")
     body = textwrap.dedent(expr).strip("\n")
     if comment:
-        body = "\n".join("# " + l for l in comment.strip().splitlines()) + "\n" + body
+        body = "\n".join(("# " + l).rstrip() for l in comment.strip().splitlines()) + "\n" + body
     for line in body.splitlines():
         out.append(("          " + line).rstrip())
     out.append("        instant: true")
@@ -664,16 +664,34 @@ def health(cl):
 
 def policy(cl):
     C, lab = cl.C, cl.lab
+    audits = f'hubble_policy_verdicts_total{{{C}, action="audit"}}'
+    flows = f'hubble_flows_processed_total{{{C}, verdict="AUDIT", protocol!~"ICMP.*"}}'
     audit_expr = f"""
 sum by ({PAIR}) (
   (
-    increase(hubble_policy_verdicts_total{{{C}, action="audit"}}[1h])
-    and hubble_policy_verdicts_total{{{C}, action="audit"}} offset 1h
+    (
+      increase({audits}[1h])
+      and {audits} offset 1h
+    )
+    or
+    (
+      last_over_time({audits}[1h])
+      unless {audits} offset 1h
+    )
   )
-  or
+  and on (node, destination_namespace)
   (
-    last_over_time(hubble_policy_verdicts_total{{{C}, action="audit"}}[1h])
-    unless hubble_policy_verdicts_total{{{C}, action="audit"}} offset 1h
+    sum by (node, destination_namespace) (
+      (
+        increase({flows}[1h])
+        and {flows} offset 1h
+      )
+      or
+      (
+        last_over_time({flows}[1h])
+        unless {flows} offset 1h
+      )
+    ) > 0
   )
 )
 """
@@ -711,7 +729,7 @@ and
         )
     return [
         rule(
-            cl, "cil-policy-audit", "Network policy — default deny would drop traffic", "warning", "cilium", "0s",
+            cl, "cil-policy-audit", "Network policy — default deny would drop traffic", "warning", "cilium", "2h",
             audit_expr, "gt", 0,
             "Default deny would drop " + SRC + " → " + DST + " ({{ $labels.direction }})",
             "Policy audit mode let through {{ printf \"%.0f\" $values.A.Value }} flow(s) in the last hour "
@@ -719,11 +737,25 @@ and
             + DST + ", {{ $labels.direction }}. Once audit mode is off, these are dropped. Fix the catalog "
             "(consumesApis, dependsOn, the specht-labs.de/cilium-* annotations) and let Backstage update "
             "the policy pull request; don't edit policies.yaml (docs/network-policies.md). "
-            + audit_port + "Resolves an hour after the last such flow.",
+            + audit_port + "ICMP alone doesn't fire this (a lone ICMP error reply is noise, see the query). "
+            "Fires once the pair has kept doing it for 2h. Resolves an hour after the last such flow.",
             rng=3600, category="network-policy",
             comment="Flows in the last hour per workload pair. A pair's counter starts at its first\n"
                     "flow, which increase() can't see: series created within the hour count with\n"
-                    "their whole value, so a CronJob that runs once still shows up.",
+                    "their whole value.\n"
+                    "\n"
+                    "Only where the same node and destination namespace also had a TCP or UDP\n"
+                    "audit verdict in that hour: a lone ICMP reply (an error answering a\n"
+                    "connection Cilium no longer tracks, such as Tailscale's port probes or a late\n"
+                    "reply to a Cloudflare or GitHub call) isn't traffic the policy has to allow,\n"
+                    "and it paged several times a day. hubble_policy_verdicts_total has no\n"
+                    "protocol label; hubble_flows_processed_total has, per node and destination\n"
+                    "namespace.\n"
+                    "\n"
+                    "for: 2h, over the 1h window: replaced pods (a rollout, the labk3s nightly\n"
+                    "drain) leave clients dialing old pod IPs for a moment, which Cilium sees as\n"
+                    "reserved:world. Those pairs last up to 80 min (back-tested 2026-12-31 over\n"
+                    "14 days). A flow that runs less often than hourly stays on the dashboard.",
         ),
         rule(
             cl, "cil-policy-denied-rise", "Network policy — denied traffic rising", "warning", "cilium", "10m",

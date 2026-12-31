@@ -92,7 +92,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -156,7 +156,7 @@ spec:
     condition: B
     for: 0s
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -229,7 +229,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -299,7 +299,7 @@ spec:
     condition: B
     for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -362,7 +362,7 @@ spec:
     condition: B
     for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -419,7 +419,7 @@ spec:
     condition: B
     for: 1h
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -476,7 +476,7 @@ spec:
     condition: B
     for: 1m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: labk3s
@@ -535,7 +535,7 @@ spec:
     condition: B
     for: 10m
     noDataState: Alerting
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -595,7 +595,7 @@ spec:
     condition: B
     for: 0m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -653,7 +653,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -710,7 +710,7 @@ spec:
     condition: B
     for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s
@@ -767,7 +767,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: labk3s

@@ -21,7 +21,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: lgtm
@@ -85,7 +85,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: lgtm
@@ -145,7 +145,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: lgtm
@@ -215,7 +215,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: mimir
@@ -279,7 +279,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: mimir
@@ -339,7 +339,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: mimir
@@ -398,7 +398,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: mimir
@@ -457,7 +457,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: mimir
@@ -516,7 +516,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: mimir
@@ -577,7 +577,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: mimir
@@ -638,7 +638,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: loki
@@ -697,7 +697,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: loki
@@ -756,7 +756,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: loki
@@ -816,7 +816,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: loki
@@ -875,7 +875,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -934,7 +934,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: tempo
@@ -994,7 +994,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -1053,7 +1053,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -1112,7 +1112,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -1171,7 +1171,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: tempo
@@ -1237,9 +1237,9 @@ spec:
   - uid: lgtm-tempo-backend-jobs-failing
     title: Tempo — compaction jobs failing
     condition: B
-    for: 15m
+    for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -1248,7 +1248,7 @@ spec:
     annotations:
       runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/observability/how-to/respond-to-an-lgtm-alert/#lgtm-tempo-backend-jobs-failing
       summary: '{{ humanizePercentage $values.A }} of Tempo''s backend jobs fail'
-      description: 'The backend-scheduler hands compaction and retention jobs to the backend-worker (Tempo 2''s compactor). Failing, the blocklist grows: searches read more blocks, and retention isn''t applied.'
+      description: 'The backend-scheduler hands compaction and retention jobs to the backend-worker (Tempo 2''s compactor). Over 20% failed across 2h, for 30m: the blocklist grows, searches read more blocks, and retention isn''t applied. A few failures on object storage timeouts are normal at night and are retried.'
     data:
     - refId: A
       relativeTimeRange:
@@ -1261,8 +1261,8 @@ spec:
           uid: mimir-spechtlabs
         editorMode: code
         expr: |-
-          sum(increase(tempo_backend_scheduler_jobs_failed_total{cluster="specht-labs", namespace="lgtm"}[30m]))
-            / sum(increase(tempo_backend_scheduler_jobs_created_total{cluster="specht-labs", namespace="lgtm"}[30m]))
+          sum(increase(tempo_backend_scheduler_jobs_failed_total{cluster="specht-labs", namespace="lgtm"}[2h]))
+            / sum(increase(tempo_backend_scheduler_jobs_created_total{cluster="specht-labs", namespace="lgtm"}[2h]))
         instant: true
         intervalMs: 1000
         maxDataPoints: 43200
@@ -1284,7 +1284,7 @@ spec:
           evaluator:
             type: gt
             params:
-            - 0.05
+            - 0.2
           operator:
             type: and
           query:
@@ -1299,7 +1299,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -1358,7 +1358,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: tempo
@@ -1418,7 +1418,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: redpanda
@@ -1477,7 +1477,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: redpanda
@@ -1536,7 +1536,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: redpanda
@@ -1595,7 +1595,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: pyroscope

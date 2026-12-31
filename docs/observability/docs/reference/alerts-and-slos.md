@@ -26,7 +26,7 @@ Rule group `specht-labs-lgtm` in *Infrastructure › Observability*, evaluated e
 | [Tempo — live-stores falling behind](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-live-store-lag) | `lgtm-tempo-live-store-lag` | warning | > 300 | 5m |
 | [Tempo — metrics-generator falling behind](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-generator-lag) | `lgtm-tempo-generator-lag` | warning | > 900 | 5m |
 | [Tempo — Kafka partitions without a consumer](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-partitions-unowned) | `lgtm-tempo-partitions-unowned` | critical | > 0 | 10m |
-| [Tempo — compaction jobs failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-backend-jobs-failing) | `lgtm-tempo-backend-jobs-failing` | warning | > 0.05 | 15m |
+| [Tempo — compaction jobs failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-backend-jobs-failing) | `lgtm-tempo-backend-jobs-failing` | warning | > 0.2 | 30m |
 | [Tempo — blocklist polls failing](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-polls-failing) | `lgtm-tempo-polls-failing` | warning | > 2 | 5m |
 | [Tempo — span metrics not written](../how-to/respond-to-an-lgtm-alert.md#lgtm-tempo-generator-write-failing) | `lgtm-tempo-generator-write-failing` | warning | > 0 | 15m |
 | [Redpanda — partitions without a leader](../how-to/respond-to-an-lgtm-alert.md#lgtm-redpanda-unavailable-partitions) | `lgtm-redpanda-unavailable-partitions` | critical | > 0 | 5m |

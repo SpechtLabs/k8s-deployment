@@ -31,7 +31,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ceph
@@ -90,7 +90,7 @@ spec:
     condition: B
     for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph
@@ -151,7 +151,7 @@ spec:
     condition: B
     for: 10m
     noDataState: Alerting
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ceph
@@ -210,7 +210,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph
@@ -269,7 +269,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ceph
@@ -328,7 +328,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph
@@ -387,7 +387,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph
@@ -446,7 +446,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph
@@ -494,7 +494,7 @@ spec:
     condition: B
     for: 5m
     noDataState: Alerting
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ceph-csi
@@ -553,7 +553,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph-csi
@@ -620,7 +620,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph-csi
@@ -679,7 +679,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ceph-csi

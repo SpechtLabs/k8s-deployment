@@ -28,7 +28,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: nas-backup
@@ -85,7 +85,7 @@ spec:
     condition: B
     for: 26h
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: nas-backup
@@ -129,6 +129,67 @@ spec:
             type: gt
             params:
             - 0
+          operator:
+            type: and
+          query:
+            params:
+            - A
+          reducer:
+            type: last
+            params: []
+        refId: B
+  # A failed host pauses its rollout (max_failures 0), and nothing else starts
+  # until someone acts: no later commit, no nightly upgrades or reboots. From
+  # 2026-12-23 to 12-31 that went unnoticed for 8 days. Buckle's gauge drops to
+  # 0 (or disappears) once the rollout is retried, aborted or done.
+  - uid: buckle-rollout-stuck
+    title: Buckle — rollout stuck on a failed host
+    condition: B
+    for: 1h
+    noDataState: OK
+    execErrState: KeepLast
+    labels:
+      severity: warning
+      service: buckle
+      category: health
+    annotations:
+      runbook_url: https://backstage.k8s.specht-labs.de/docs/default/system/fleet/how-to/fix-a-paused-rollout/
+      summary: 'A Buckle rollout has been stuck on a failed host for 1h'
+      description: 'Rollout {{ $labels.buckle_rollout }} has {{ printf "%.0f" $values.A.Value }} failed host(s) and is paused. Until it is retried or aborted, no later commit rolls out and the nightly upgrades and kernel reboots are skipped on every host. The failed host and its error are in https://buckle.sphinx-map.ts.net under Rollouts.'
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: mimir-homelab
+      model:
+        datasource:
+          type: prometheus
+          uid: mimir-homelab
+        editorMode: code
+        expr: 'sum by (buckle_rollout) (buckle_rollout_hosts{job="buckle", state="failed"})'
+        instant: true
+        intervalMs: 1000
+        maxDataPoints: 43200
+        range: false
+        refId: A
+    - refId: B
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: __expr__
+      model:
+        type: threshold
+        datasource:
+          type: __expr__
+          uid: __expr__
+        expression: A
+        conditions:
+        - type: query
+          evaluator:
+            type: gt
+            params:
+            - 0.5
           operator:
             type: and
           query:

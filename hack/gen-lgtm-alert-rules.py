@@ -38,7 +38,7 @@ def q(s):
 
 
 def rule(uid, title, sev, service, for_, expr, op, thr, summary, desc, rng=900,
-         nodata="OK", execerr="Error", category="health"):
+         nodata="OK", execerr="KeepLast", category="health"):
     assert len(uid) <= 40, uid
     TABLE.append((uid, title, sev, for_, f"{OPS[op]} {thr}"))
     out = [
@@ -343,15 +343,16 @@ add("lgtm-tempo-partitions-unowned", "Tempo — Kafka partitions without a consu
     its block-builder never reaches the bucket; without its live-store its recent
     traces can't be queried. Usually a pod that's down.""")
 
-add("lgtm-tempo-backend-jobs-failing", "Tempo — compaction jobs failing", "warning", "tempo", "15m",
+add("lgtm-tempo-backend-jobs-failing", "Tempo — compaction jobs failing", "warning", "tempo", "30m",
     f"""
-    sum(increase(tempo_backend_scheduler_jobs_failed_total{{{C}}}[30m]))
-      / sum(increase(tempo_backend_scheduler_jobs_created_total{{{C}}}[30m]))
-    """, "gt", 0.05,
+    sum(increase(tempo_backend_scheduler_jobs_failed_total{{{C}}}[2h]))
+      / sum(increase(tempo_backend_scheduler_jobs_created_total{{{C}}}[2h]))
+    """, "gt", 0.2,
     "{{ humanizePercentage $values.A }} of Tempo's backend jobs fail",
     """The backend-scheduler hands compaction and retention jobs to the
-    backend-worker (Tempo 2's compactor). Failing, the blocklist grows: searches
-    read more blocks, and retention isn't applied.""")
+    backend-worker (Tempo 2's compactor). Over 20% failed across 2h, for 30m: the
+    blocklist grows, searches read more blocks, and retention isn't applied. A few
+    failures on object storage timeouts are normal at night and are retried.""")
 
 add("lgtm-tempo-polls-failing", "Tempo — blocklist polls failing", "warning", "tempo", "5m",
     f"""

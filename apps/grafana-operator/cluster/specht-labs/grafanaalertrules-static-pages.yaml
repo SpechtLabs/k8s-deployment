@@ -30,7 +30,7 @@ spec:
       condition: B
       for: 5m
       noDataState: OK
-      execErrState: Error
+      execErrState: KeepLast
       labels:
         severity: critical
         service: static-pages
@@ -89,7 +89,7 @@ spec:
       condition: B
       for: 5m
       noDataState: Alerting
-      execErrState: Error
+      execErrState: KeepLast
       labels:
         severity: critical
         service: static-pages

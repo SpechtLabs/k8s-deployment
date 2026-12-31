@@ -195,7 +195,7 @@ A partition in the live-store partition ring has no live-store or no block-build
 
 ### Tempo — compaction jobs failing {#lgtm-tempo-backend-jobs-failing}
 
-More than 5% of the backend-scheduler's jobs (compaction, retention) failed over 30m. `kubectl -n lgtm logs tempo-backend-worker-0 --since=1h | grep -E 'level=(error|warn)'`. Out of memory on a big block shows as a restart instead ([pod near its memory limit](#lgtm-memory-near-limit)).
+More than 20% of the backend-scheduler's jobs (compaction, retention) failed over 2h, for 30m. A few failures a night are Hetzner Object Storage timeouts; they're retried and don't fire this. `kubectl -n lgtm logs tempo-backend-worker-0 --since=1h | grep -E 'level=(error|warn)'`. Out of memory on a big block shows as a restart instead ([pod near its memory limit](#lgtm-memory-near-limit)).
 
 ### Tempo — blocklist polls failing {#lgtm-tempo-polls-failing}
 

@@ -23,7 +23,7 @@ spec:
     condition: B
     for: 1m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ups
@@ -82,7 +82,7 @@ spec:
     condition: B
     for: 1m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ups
@@ -141,7 +141,7 @@ spec:
     condition: B
     for: 0s
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ups
@@ -200,7 +200,7 @@ spec:
     condition: B
     for: 0s
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ups
@@ -259,7 +259,7 @@ spec:
     condition: B
     for: 3m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: ups
@@ -318,7 +318,7 @@ spec:
     condition: B
     for: 1m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ups
@@ -377,7 +377,7 @@ spec:
     condition: B
     for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ups
@@ -436,7 +436,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ups
@@ -495,7 +495,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ups
@@ -554,7 +554,7 @@ spec:
     condition: B
     for: 1h
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: ups

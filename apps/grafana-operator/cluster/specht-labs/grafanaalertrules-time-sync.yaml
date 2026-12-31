@@ -26,7 +26,7 @@ spec:
     condition: B
     for: 30m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: time-sync
@@ -85,7 +85,7 @@ spec:
     condition: B
     for: 5m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: critical
       service: time-sync
@@ -144,7 +144,7 @@ spec:
     condition: B
     for: 15m
     noDataState: Alerting
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: time-sync
@@ -203,7 +203,7 @@ spec:
     condition: B
     for: 15m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: time-sync
@@ -262,7 +262,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: time-sync
@@ -321,7 +321,7 @@ spec:
     condition: B
     for: 10m
     noDataState: OK
-    execErrState: Error
+    execErrState: KeepLast
     labels:
       severity: warning
       service: time-sync

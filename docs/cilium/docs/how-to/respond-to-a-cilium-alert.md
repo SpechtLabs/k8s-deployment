@@ -420,7 +420,7 @@ All of these go in `apps/cilium/base/helm-values.yaml` (labk3s: `apps/cilium/clu
 
 ## Network policy — default deny would drop traffic {#cil-policy-audit}
 
-**Fires:** in audit mode, the agents let through flows in the last hour that the rendered policy doesn't allow. Fires at once, once per workload pair and direction; resolves an hour after the last such flow. Warning, group `specht-labs-cilium-policy`. A pair's counter starts at its first flow, which `increase()` can't see, so the rule counts series created within the hour with their whole value: a CronJob that runs once still shows up.
+**Fires:** in audit mode, the agents let through flows in the last hour that the rendered policy doesn't allow. Fires once the pair has kept doing it for 2 hours, once per workload pair and direction; resolves an hour after the last such flow. Warning, group `specht-labs-cilium-policy`. A pair's counter starts at its first flow, which `increase()` can't see, so the rule counts series created within the hour with their whole value. Clients that briefly dial the old IPs of replaced pods (a rollout, the labk3s nightly drain) stay under the 2 hours. So does a job that runs less often than hourly: look for those in *Top pairs by AUDIT verdicts* before turning audit mode off.
 
 ICMP alone doesn't fire it (since 2026-12-02): a pair counts only if the same node and destination namespace also had a TCP or UDP audit verdict in that hour (`hubble_flows_processed_total` by `protocol`). Lone ICMP error replies (an answer to a connection Cilium no longer tracks: Tailscale's port probes, a late reply to a Cloudflare or GitHub call) paged several times a day and aren't traffic a policy has to allow. Hubble's AUDIT verdicts and *Top pairs by AUDIT verdicts* still show them.
 
