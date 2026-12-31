@@ -43,6 +43,113 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
+  name: allow-component-ai-gateway
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: component:default/ai-gateway
+    specht-labs.de/cilium-policy: cilium:default/specht-labs
+spec:
+  description: "AI gateway (component:ai-gateway): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: ai-gateway
+      app.kubernetes.io/name: aigw
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from resource:tailnet-gateway
+    #   component:ai-gateway is exposed through resource:tailnet-gateway
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: envoy-gateway-system
+            gateway.networking.k8s.io/gateway-name: tailnet
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # from component:grafana-k8s-monitoring
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: NotIn
+              values:
+                - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+  egress:
+    # to component:grafana-k8s-monitoring
+    #   component:ai-gateway consumes api:alloy-otlp
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: NotIn
+              values:
+                - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
+    # to fqdn:idp.sphinx-map.ts.net
+    #   component:ai-gateway consumes api:tsidp-oidc
+    - toFQDNs:
+        - matchName: idp.sphinx-map.ts.net
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:api.anthropic.com
+    #   component:ai-gateway depends on component:anthropic
+    - toFQDNs:
+        - matchName: api.anthropic.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to resource:aigw-db
+    #   component:ai-gateway depends on resource:aigw-db
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            cnpg.io/cluster: aigw-db
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # to resource:aigw-valkey
+    #   component:ai-gateway depends on resource:aigw-valkey
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw-valkey
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
   name: allow-component-argocd
   labels:
     app.kubernetes.io/managed-by: backstage
@@ -965,6 +1072,16 @@ spec:
         - ports:
             - port: "8000"
               protocol: TCP
+    # to resource:aigw-db
+    #   rule cilium:cnpg-instances
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            cnpg.io/cluster: aigw-db
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
 ---
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
@@ -1339,6 +1456,18 @@ spec:
     ingress: false
     egress: false
   ingress:
+    # from component:ai-gateway
+    #   component:ai-gateway consumes api:alloy-otlp
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+      toPorts:
+        - ports:
+            - port: "4317"
+              protocol: TCP
+            - port: "4318"
+              protocol: TCP
     # from component:argocd
     #   component:argocd consumes api:alloy-otlp
     - fromEndpoints:
@@ -1510,6 +1639,16 @@ spec:
         - ports:
             - port: "19001"
               protocol: TCP
+    # to component:ai-gateway
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # to component:argocd
     #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
     - toEndpoints:
@@ -1587,6 +1726,16 @@ spec:
       toPorts:
         - ports:
             - port: "9501"
+              protocol: TCP
+    # to resource:aigw-db
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            cnpg.io/cluster: aigw-db
+      toPorts:
+        - ports:
+            - port: "9187"
               protocol: TCP
     # to component:static-pages
     #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
@@ -2784,6 +2933,149 @@ spec:
 apiVersion: cilium.io/v2
 kind: CiliumClusterwideNetworkPolicy
 metadata:
+  name: allow-resource-aigw-db
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: resource:default/aigw-db
+    specht-labs.de/cilium-policy: cilium:default/specht-labs
+spec:
+  description: "AI gateway database (resource:aigw-db): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: ai-gateway
+      cnpg.io/cluster: aigw-db
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:ai-gateway
+    #   component:ai-gateway depends on resource:aigw-db
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+      toPorts:
+        - ports:
+            - port: "5432"
+              protocol: TCP
+    # from component:grafana-k8s-monitoring
+    #   component:grafana-k8s-monitoring scrapes its metrics (specht-labs.de/cilium-metrics-ports)
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: monitoring
+          matchExpressions:
+            - key: app.kubernetes.io/instance
+              operator: NotIn
+              values:
+                - hcloud-exporter
+      toPorts:
+        - ports:
+            - port: "9187"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            cnpg.io/cluster: aigw-db
+    # from component:cloudnative-pg
+    #   rule cilium:cnpg-instances
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: cnpg-system
+          matchExpressions:
+            - key: app.kubernetes.io/name
+              operator: In
+              values:
+                - cloudnative-pg
+                - plugin-barman-cloud
+      toPorts:
+        - ports:
+            - port: "8000"
+              protocol: TCP
+  egress:
+    # to fqdn:fsn1.your-objectstorage.com
+    #   resource:aigw-db depends on resource:specht-labs-aigw-db
+    - toFQDNs:
+        - matchName: fsn1.your-objectstorage.com
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # to fqdn:*.fsn1.your-objectstorage.com
+    #   resource:aigw-db depends on resource:specht-labs-aigw-db
+    - toFQDNs:
+        - matchPattern: "*.fsn1.your-objectstorage.com"
+      toPorts:
+        - ports:
+            - port: "443"
+              protocol: TCP
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            cnpg.io/cluster: aigw-db
+    # to entity:kube-apiserver
+    #   rule cilium:cnpg-instances-kubernetes-api
+    - toEntities:
+        - kube-apiserver
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+    # to cidr:91.98.221.216/32
+    #   rule cilium:cnpg-instances-kubernetes-api
+    - toCIDR:
+        - 91.98.221.216/32
+      toPorts:
+        - ports:
+            - port: "6443"
+              protocol: TCP
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: allow-resource-aigw-valkey
+  labels:
+    app.kubernetes.io/managed-by: backstage
+  annotations:
+    specht-labs.de/cilium-source: resource:default/aigw-valkey
+    specht-labs.de/cilium-policy: cilium:default/specht-labs
+spec:
+  description: "AI gateway state (resource:aigw-valkey): what reaches it, and what it reaches."
+  endpointSelector:
+    matchLabels:
+      io.kubernetes.pod.namespace: ai-gateway
+      app.kubernetes.io/name: aigw-valkey
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  ingress:
+    # from component:ai-gateway
+    #   component:ai-gateway depends on resource:aigw-valkey
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+      toPorts:
+        - ports:
+            - port: "6379"
+              protocol: TCP
+    # its own pods
+    - fromEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw-valkey
+  egress:
+    # its own pods
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw-valkey
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
   name: allow-resource-backstage-db
   labels:
     app.kubernetes.io/managed-by: backstage
@@ -3016,6 +3308,16 @@ spec:
             io.kubernetes.pod.namespace: envoy-gateway-system
             gateway.networking.k8s.io/gateway-name: tailnet
   egress:
+    # to component:ai-gateway
+    #   component:ai-gateway is exposed through resource:tailnet-gateway
+    - toEndpoints:
+        - matchLabels:
+            io.kubernetes.pod.namespace: ai-gateway
+            app.kubernetes.io/name: aigw
+      toPorts:
+        - ports:
+            - port: "8080"
+              protocol: TCP
     # to component:argocd
     #   component:argocd is exposed through resource:tailnet-gateway
     - toEndpoints:
