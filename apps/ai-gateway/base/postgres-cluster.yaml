@@ -1,0 +1,40 @@
+# The gateway's database: usage events and their totals, users, grants, blocks,
+# the audit log and the last valid policies. Losing it loses what people spent,
+# so the cluster overlay archives WAL and takes base backups to S3. One
+# instance: while it is away the gateway keeps answering, and usage events wait
+# in Valkey.
+#
+# CNPG creates the Secrets aigw-db-app (the owner's login) and aigw-db-ca (the
+# authority of the server's certificate), which the gateway's Deployment reads.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: aigw-db
+spec:
+  instances: 1
+  # Pinned: a new major is an in-place upgrade CNPG runs when this changes,
+  # never something an operator upgrade should pick for us.
+  imageName: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie
+
+  bootstrap:
+    initdb:
+      database: aigw
+      owner: aigw
+
+  storage:
+    # Hetzner volumes are 10 GiB minimum.
+    size: 10Gi
+    storageClass: hcloud-volumes
+
+  postgresql:
+    parameters:
+      shared_buffers: 64MB
+      max_connections: "100"
+
+  # Resource policy: requests + a memory limit, no CPU limit.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi

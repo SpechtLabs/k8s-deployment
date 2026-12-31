@@ -1,0 +1,47 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: ai-gateway
+
+resources:
+  - ../../base
+  - httproute.yaml
+  - postgres-backup.yaml
+  # CNPG's exporter (:9187), scraped by Alloy.
+  - postgres-podmonitor.yaml
+
+# The names carry a hash of the content, so a changed configuration or policy
+# starts a new pod. Check a change before pushing it:
+#   aigw policy check apps/ai-gateway/cluster/specht-labs/policies
+configMapGenerator:
+  - name: aigw-config
+    files:
+      - aigw.yaml
+  - name: aigw-policies
+    files:
+      - policies/access.sigil
+      - policies/models.sigil
+      - policies/translation.sigil
+
+# aigw (the Anthropic API key, the tsidp client, the sealing key),
+# aigw-valkey-auth (Valkey's password) and aigw-db-s3 (backup bucket keys).
+generators:
+  - ./secret-generator.yaml
+
+patches:
+  # Archive WAL and take base backups through the Barman Cloud plugin.
+  - target:
+      group: postgresql.cnpg.io
+      kind: Cluster
+      name: aigw-db
+    patch: |-
+      - op: add
+        path: /spec/plugins
+        value:
+          - name: barman-cloud.cloudnative-pg.io
+            isWALArchiver: true
+            parameters:
+              barmanObjectName: aigw-db-backup
+  - target:
+      kind: Deployment
+      name: aigw
+    path: telemetry.patch.yaml

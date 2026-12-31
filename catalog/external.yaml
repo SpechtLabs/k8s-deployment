@@ -295,6 +295,28 @@ spec:
 apiVersion: backstage.io/v1alpha1
 kind: Component
 metadata:
+  name: anthropic
+  title: Anthropic API
+  description: Runs the Claude models the AI gateway serves. The gateway calls it with one API key and counts what each person's requests cost.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:api.anthropic.com
+    specht-labs.de/cilium-ports: tcp:443
+  tags: [third-party, ai]
+  links:
+    - url: https://platform.claude.com/docs/en/api/overview
+      title: API docs
+      icon: docs
+    - url: https://platform.claude.com
+      title: Claude Console
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: external-services
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
   name: claude-code
   title: Claude Code
   description: Anthropic's coding agent, an MCP client of Backstage's actions (/api/mcp-actions/v1). Its client_id is a client-ID metadata document at claude.ai, which Backstage's auth fetches on each sign-in.

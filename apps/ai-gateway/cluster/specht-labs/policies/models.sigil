@@ -1,0 +1,6 @@
+// Where a model runs. Anthropic is the only upstream.
+policy gateway.models: GatewayModel@1
+
+match model.name {
+  like "claude-*" => route(reason: only_provider, via: [Step(upstream: "anthropic")])
+}

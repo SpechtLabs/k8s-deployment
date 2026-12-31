@@ -136,7 +136,7 @@ spec:
   target: cilium:specht-labs
   owner: group:spechtlabs
   from: [component:cloudnative-pg]
-  to: [resource:backstage-db]
+  to: [resource:backstage-db, resource:aigw-db]
   ports: [tcp:8000]
 ---
 apiVersion: specht-labs.de/v1alpha1
@@ -148,7 +148,7 @@ spec:
   type: rule
   target: cilium:specht-labs
   owner: group:spechtlabs
-  from: [resource:backstage-db]
+  from: [resource:backstage-db, resource:aigw-db]
   to: [api:specht-labs-kubernetes-api]
   ports: [tcp:6443]
 ---

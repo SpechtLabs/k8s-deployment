@@ -49,3 +49,22 @@ spec:
           selector:
             matchLabels:
               kubernetes.io/metadata.name: backstage
+    - name: aigw
+      protocol: HTTPS
+      port: 443
+      hostname: aigw.k8s.specht-labs.de
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: aigw-tls
+      allowedRoutes:
+        kinds:
+          - group: gateway.networking.k8s.io
+            kind: HTTPRoute
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              kubernetes.io/metadata.name: ai-gateway

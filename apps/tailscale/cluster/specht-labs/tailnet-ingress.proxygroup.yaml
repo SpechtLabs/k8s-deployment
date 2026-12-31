@@ -1,5 +1,5 @@
 # The HA proxies behind the tailnet Gateway's Tailscale Services (svc:lgtm,
-# svc:argocd, svc:backstage). Each Service in
+# svc:argocd, svc:backstage, svc:aigw). Each Service in
 # ../../../envoy-gateway/cluster/specht-labs/tailnet-services.yaml with the
 # tailscale.com/proxy-group: tailnet-ingress annotation becomes a Tailscale
 # Service that both replicas advertise; the operator creates the Service through

@@ -1,0 +1,38 @@
+# The AI gateway (https://github.com/SpechtLabs/ai-gateway) at
+# aigw.k8s.specht-labs.de, tailnet only: Claude models through one Anthropic
+# API key, behind tsidp sign-in and a budget per person.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ai-gateway
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  destination:
+    namespace: ai-gateway
+    server: https://kubernetes.default.svc
+  project: default
+  source:
+    path: apps/ai-gateway/cluster/specht-labs
+    repoURL: https://github.com/SpechtLabs/k8s-deployment.git
+    targetRevision: main
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # The Cluster, ObjectStore and ScheduledBackup CRDs come from the
+      # cloudnative-pg app; don't fail the dry run before it has synced.
+      - SkipDryRunOnMissingResource=true
+    retry:
+      limit: 10
+      backoff:
+        duration: 30s
+        factor: 2
+        maxDuration: 5m
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted
+        pod-security.kubernetes.io/enforce-version: latest

@@ -1,0 +1,16 @@
+# The AI gateway on the private tailnet Gateway. The Gateway terminates TLS
+# (Envoy reloads the renewed cert by itself). DNS-01, as the host only
+# resolves to the tailnet load balancer.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: aigw-tls
+  namespace: envoy-gateway-system
+spec:
+  secretName: aigw-tls
+  dnsNames:
+    - aigw.k8s.specht-labs.de
+  issuerRef:
+    name: letsencrypt-prod
+    kind: ClusterIssuer
+    group: cert-manager.io

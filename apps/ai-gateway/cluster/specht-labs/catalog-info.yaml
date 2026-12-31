@@ -1,0 +1,136 @@
+# Backstage catalog: this app's entities. Not part of the kustomization;
+# Backstage reads it through the Location in the repo-root catalog-info.yaml.
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: ai-gateway
+  title: AI gateway
+  description: Claude models through one Anthropic API key, behind tsidp sign-in, with a budget per person and a record of what each request cost.
+  annotations:
+    github.com/project-slug: SpechtLabs/ai-gateway
+    backstage.io/source-location: url:https://github.com/SpechtLabs/ai-gateway/tree/main/
+    argocd/app-name: ai-gateway
+    backstage.io/kubernetes-namespace: ai-gateway
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=aigw
+    specht-labs.de/cilium-ports: tcp:8080
+    # /metrics on the same port, scraped by Alloy through the pod's
+    # k8s.grafana.com annotations (telemetry.patch.yaml).
+    specht-labs.de/cilium-metrics-ports: tcp:8080
+  tags: [ai, gateway]
+  links:
+    - url: https://aigw.k8s.specht-labs.de/ui/
+      title: AI gateway
+      icon: dashboard
+    - url: https://aigw.specht-labs.de
+      title: AI gateway docs
+      icon: docs
+    - url: https://github.com/SpechtLabs/ai-gateway
+      title: SpechtLabs/ai-gateway
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: group:spechtlabs
+  system: specht-labs
+  providesApis:
+    - api:ai-gateway
+  consumesApis:
+    # Sign-in: the discovery document and the keys ID tokens are checked with.
+    - api:tsidp-oidc
+    # Traces.
+    - api:alloy-otlp
+  dependsOn:
+    - resource:specht-labs
+    - resource:aigw-db
+    - resource:aigw-valkey
+    - resource:tailnet-gateway
+    # Where the models run.
+    - component:anthropic
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: ai-gateway
+  title: AI gateway API and web UI
+  description: The gateway at aigw.k8s.specht-labs.de, tailnet only; sign-in through tsidp. Anthropic's Messages format and OpenAI's Responses and chat completions under /v1/, the web UI under /ui/.
+  annotations:
+    # From the tailnet through the Tailscale Service svc:aigw. Backstage
+    # renders the tailnet policy's grants from these (SpechtLabs/homelab
+    # tailscale/policy/). A machine that runs an automation needs to be
+    # allowed here as well.
+    specht-labs.de/tailnet-dst: svc:aigw
+    specht-labs.de/tailnet-ports: tcp:443
+    specht-labs.de/tailnet-allow: group:admins
+  links:
+    - url: https://aigw.specht-labs.de/reference/api.html
+      title: API reference
+      icon: docs
+spec:
+  type: http
+  lifecycle: production
+  owner: group:spechtlabs
+  system: specht-labs
+  definition: |
+    https://aigw.k8s.specht-labs.de (svc:aigw, tcp:443): /v1/messages,
+    /v1/responses and /v1/chat/completions with a tsidp ID token as the
+    bearer token, and the web UI under /ui/. Reference:
+    https://aigw.specht-labs.de/reference/api.html
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aigw-db
+  title: AI gateway database
+  description: The gateway's PostgreSQL (usage, users, the audit log), a CloudNativePG Cluster with WAL archiving and base backups to Hetzner Object Storage.
+  annotations:
+    argocd/app-name: ai-gateway
+    backstage.io/kubernetes-namespace: ai-gateway
+    backstage.io/kubernetes-label-selector: cnpg.io/cluster=aigw-db
+    specht-labs.de/cilium-ports: tcp:5432
+    # CNPG's exporter (postgres-podmonitor.yaml), scraped by Alloy.
+    specht-labs.de/cilium-metrics-ports: tcp:9187
+  tags: [database, postgresql]
+spec:
+  type: database
+  owner: group:spechtlabs
+  system: specht-labs
+  dependsOn:
+    - component:cloudnative-pg
+    - resource:specht-labs-aigw-db
+    - resource:specht-labs
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: aigw-valkey
+  title: AI gateway state
+  description: The gateway's Valkey, one instance with an append-only file. What people spent in the current window, the requests in flight, and usage events on their way to PostgreSQL.
+  annotations:
+    argocd/app-name: ai-gateway
+    backstage.io/kubernetes-namespace: ai-gateway
+    backstage.io/kubernetes-label-selector: app.kubernetes.io/name=aigw-valkey
+    specht-labs.de/cilium-ports: tcp:6379
+  tags: [database, valkey]
+spec:
+  type: database
+  owner: group:spechtlabs
+  system: specht-labs
+  dependsOn:
+    - resource:specht-labs
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: specht-labs-aigw-db
+  title: specht-labs-aigw-db (bucket)
+  description: Hetzner Object Storage bucket (fsn1) for aigw-db's WAL archive and base backups.
+  annotations:
+    specht-labs.de/cilium-dst: fqdn:fsn1.your-objectstorage.com, fqdn:*.fsn1.your-objectstorage.com
+    specht-labs.de/cilium-ports: tcp:443
+  tags: [storage, s3, backup]
+spec:
+  type: s3-bucket
+  owner: group:spechtlabs
+  system: specht-labs
+  dependsOn:
+    - component:hetzner-cloud
