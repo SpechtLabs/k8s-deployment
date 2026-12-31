@@ -136,15 +136,11 @@ metadata:
     tailscale.com/proxy-group: tailnet-ingress
     tailscale.com/hostname: aigw
     tailscale.com/tags: tag:k8s
-    # No external-dns annotations yet: the record has to be an A record pinned
-    # to svc:aigw's VIP, which Tailscale assigns when the operator creates the
-    # Service (the status also carries the MagicDNS hostname, which
-    # external-dns would publish as a conflicting CNAME). Until it is pinned,
-    # aigw.k8s.specht-labs.de falls to the *.k8s wildcard, svc:lgtm, which
-    # offers tcp:80 only. Read the VIP (`tailscale status` or the admin
-    # console's Services page) and add, as on the Services above:
-    #   external-dns.kubernetes.io/hostname: aigw.k8s.specht-labs.de
-    #   external-dns.kubernetes.io/target: "<VIP>"
+    # A only, pinned to svc:aigw's VIP: the status also carries the MagicDNS
+    # hostname, which external-dns would publish as a conflicting CNAME. This
+    # explicit record overrides *.k8s.specht-labs.de for the name.
+    external-dns.kubernetes.io/hostname: aigw.k8s.specht-labs.de
+    external-dns.kubernetes.io/target: "100.114.203.168"
 spec:
   type: LoadBalancer
   loadBalancerClass: tailscale
