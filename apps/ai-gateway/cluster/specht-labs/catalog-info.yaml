@@ -59,9 +59,11 @@ metadata:
     # renders the tailnet policy's grants from these (SpechtLabs/homelab
     # tailscale/policy/). A machine that runs an automation needs to be
     # allowed here as well. The usage API and the web UI share the address.
+    # tag:nas: needle's server on the NAS asks for playlists from prose. It
+    # signs in with JWTs it signs itself (issuer `needle` in aigw.yaml).
     specht-labs.de/tailnet-dst: svc:aigw
     specht-labs.de/tailnet-ports: tcp:443
-    specht-labs.de/tailnet-allow: group:admins
+    specht-labs.de/tailnet-allow: group:admins, tag:nas
   tags: [ai, rest]
   links:
     - url: https://aigw.specht-labs.de/reference/api.html
