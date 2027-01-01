@@ -44,7 +44,11 @@ destinations:
   # The gateway writes each model call as an OpenTelemetry GenAI span and marks
   # its resource with agento11y.record=true (OTEL_RESOURCE_ATTRIBUTES in its
   # overlay). The filter drops every span without that mark, so no other
-  # app's traces are sent. The gateway's traces still go to Tempo as well.
+  # app's traces are sent, and every span that is no GenAI operation: Beyla
+  # copies the mark from the pod's environment onto the spans it makes for
+  # the gateway, a few Valkey commands every second, and the gateway's own
+  # spans for a provider call or a database query say nothing Agent
+  # Observability reads. All of the gateway's traces still go to Tempo.
   #
   # Address, instance ID and token: the Secret grafana-cloud-otlp
   # (cluster/specht-labs/grafana-cloud-otlp.secret.yaml), from the stack's
@@ -76,6 +80,7 @@ destinations:
         traces:
           span:
             - resource.attributes["agento11y.record"] == nil or resource.attributes["agento11y.record"] != "true"
+            - attributes["gen_ai.operation.name"] == nil
 clusterMetrics:
   enabled: true
   collector: alloy-metrics
