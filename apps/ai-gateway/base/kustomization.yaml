@@ -22,4 +22,4 @@ configMapGenerator:
 # vX.Y.Z of SpechtLabs/ai-gateway.
 images:
   - name: ghcr.io/spechtlabs/ai-gateway
-    newTag: v0.1.0
+    newTag: v0.1.1
