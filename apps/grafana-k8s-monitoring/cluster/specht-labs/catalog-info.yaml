@@ -46,7 +46,8 @@ spec:
     - api:specht-labs-kubernetes-api
   dependsOn:
     - resource:specht-labs
-    # The PDC agent's tunnel.
+    # The PDC agent's tunnel, and the OTLP endpoint Alloy sends the AI
+    # gateway's prompts and answers to, for Agent Observability.
     - component:grafana-cloud
 ---
 apiVersion: backstage.io/v1alpha1

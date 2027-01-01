@@ -37,6 +37,45 @@ destinations:
     type: pyroscope
     url: http://pyroscope.lgtm.svc.cluster.local:4040
     tenantId: spechtlabs
+  # Grafana Cloud Agent Observability: the prompts and answers that go through
+  # the AI gateway (apps/ai-gateway), for investigations in Grafana Cloud. The
+  # only telemetry that leaves the cluster for Grafana Cloud's own stores.
+  #
+  # The gateway writes each model call as an OpenTelemetry GenAI span and marks
+  # its resource with agento11y.record=true (OTEL_RESOURCE_ATTRIBUTES in its
+  # overlay). The filter drops every span without that mark, so no other
+  # app's traces are sent. The gateway's traces still go to Tempo as well.
+  #
+  # Address, instance ID and token: the Secret grafana-cloud-otlp
+  # (cluster/specht-labs/grafana-cloud-otlp.secret.yaml), from the stack's
+  # OpenTelemetry tile. The token needs traces:write.
+  grafana-cloud-agent-observability:
+    type: otlp
+    protocol: http
+    # The three values come from the Secret through the receiver's own
+    # remote.kubernetes.secret (collectors.alloy-receiver.extraConfig below).
+    # With `secret.name` the chart would also read a tenant ID and a client
+    # certificate from it.
+    urlFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud_otlp.data["url"])
+    auth:
+      type: basic
+      usernameFrom: convert.nonsensitive(remote.kubernetes.secret.grafana_cloud_otlp.data["username"])
+      passwordFrom: remote.kubernetes.secret.grafana_cloud_otlp.data["password"]
+    secret:
+      create: false
+      embed: true
+    metrics:
+      enabled: false
+    logs:
+      enabled: false
+    traces:
+      enabled: true
+    processors:
+      filters:
+        enabled: true
+        traces:
+          span:
+            - resource.attributes["agento11y.record"] == nil or resource.attributes["agento11y.record"] != "true"
 clusterMetrics:
   enabled: true
   collector: alloy-metrics
@@ -83,7 +122,8 @@ applicationObservability:
   enabled: true
   collector: alloy-receiver
   # App metrics -> Mimir, logs -> Loki, traces -> Tempo.
-  destinations: [selfhosted-mimir, selfhosted-loki, selfhosted-tempo]
+  # Traces also reach Grafana Cloud, filtered down to the AI gateway's.
+  destinations: [selfhosted-mimir, selfhosted-loki, selfhosted-tempo, grafana-cloud-agent-observability]
   receivers:
     otlp:
       grpc:
@@ -258,6 +298,13 @@ collectors:
   alloy-receiver:
     presets:
       - deployment
+    # The Grafana Cloud address and credentials of the destination
+    # grafana-cloud-agent-observability.
+    extraConfig: |
+      remote.kubernetes.secret "grafana_cloud_otlp" {
+        name      = "grafana-cloud-otlp"
+        namespace = "monitoring"
+      }
     alloy:
       resources:
         requests:
