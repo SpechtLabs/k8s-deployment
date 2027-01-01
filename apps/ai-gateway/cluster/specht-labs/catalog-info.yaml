@@ -34,6 +34,7 @@ spec:
   system: specht-labs
   providesApis:
     - api:ai-gateway
+    - api:ai-gateway-usage-api
   consumesApis:
     # Sign-in: the discovery document and the keys ID tokens are checked with.
     - api:tsidp-oidc
@@ -51,30 +52,53 @@ apiVersion: backstage.io/v1alpha1
 kind: API
 metadata:
   name: ai-gateway
-  title: AI gateway API and web UI
-  description: The gateway at aigw.k8s.specht-labs.de, tailnet only; sign-in through tsidp. Anthropic's Messages format and OpenAI's Responses and chat completions under /v1/, the web UI under /ui/.
+  title: AI gateway inference API
+  description: Claude models at aigw.k8s.specht-labs.de, tailnet only, in Anthropic's Messages format and OpenAI's Responses and Chat Completions formats. The caller sends a tsidp ID token.
   annotations:
     # From the tailnet through the Tailscale Service svc:aigw. Backstage
     # renders the tailnet policy's grants from these (SpechtLabs/homelab
     # tailscale/policy/). A machine that runs an automation needs to be
-    # allowed here as well.
+    # allowed here as well. The usage API and the web UI share the address.
     specht-labs.de/tailnet-dst: svc:aigw
     specht-labs.de/tailnet-ports: tcp:443
     specht-labs.de/tailnet-allow: group:admins
+  tags: [ai, rest]
   links:
     - url: https://aigw.specht-labs.de/reference/api.html
       title: API reference
       icon: docs
 spec:
-  type: http
+  type: openapi
   lifecycle: production
   owner: group:spechtlabs
   system: specht-labs
-  definition: |
-    https://aigw.k8s.specht-labs.de (svc:aigw, tcp:443): /v1/messages,
-    /v1/responses and /v1/chat/completions with a tsidp ID token as the
-    bearer token, and the web UI under /ui/. Reference:
-    https://aigw.specht-labs.de/reference/api.html
+  # Hand-written from the gateway's API reference: the bodies are the
+  # providers' own formats.
+  definition:
+    $text: ../../../../catalog/apis/ai-gateway-inference.openapi.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: ai-gateway-usage-api
+  title: AI gateway usage and admin API
+  description: Usage, sessions, budgets and administration of the AI gateway, under /api/v1/ at aigw.k8s.specht-labs.de. The web UI under /ui/ and `aigw usage` read it. Reached like the inference API, through svc:aigw.
+  tags: [ai, rest]
+  links:
+    - url: https://aigw.specht-labs.de/reference/api.html#usage-and-administration
+      title: API reference
+      icon: docs
+    - url: https://aigw.k8s.specht-labs.de/ui/
+      title: Web UI
+      icon: dashboard
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:spechtlabs
+  system: specht-labs
+  # Pinned to the deployed version (base/kustomization.yaml, images).
+  definition:
+    $text: https://raw.githubusercontent.com/SpechtLabs/ai-gateway/v0.1.0/api/schema/openapi.yaml
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Resource
