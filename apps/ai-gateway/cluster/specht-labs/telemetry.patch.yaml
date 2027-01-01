@@ -20,8 +20,14 @@ spec:
       containers:
         - name: aigw
           env:
+            # Without a scheme, and plain text by the second variable: the
+            # gateway (v0.1.0) hands the address of its traces to the exporter
+            # as it is, which takes host:port. With http:// in front the
+            # metrics still arrived and no trace did.
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
-              value: http://grafana-k8s-monitoring-alloy-receiver.monitoring.svc.cluster.local:4317
+              value: grafana-k8s-monitoring-alloy-receiver.monitoring.svc.cluster.local:4317
+            - name: OTEL_EXPORTER_OTLP_INSECURE
+              value: "true"
             # Opts the gateway's spans in to Grafana Cloud Agent Observability.
             # Alloy sends only spans with this mark to Grafana Cloud.
             - name: OTEL_RESOURCE_ATTRIBUTES
