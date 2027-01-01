@@ -100,7 +100,7 @@ spec:
   system: specht-labs
   # Pinned to the deployed version (base/kustomization.yaml, images).
   definition:
-    $text: https://raw.githubusercontent.com/SpechtLabs/ai-gateway/v0.1.1/api/schema/openapi.yaml
+    $text: https://raw.githubusercontent.com/SpechtLabs/ai-gateway/v0.1.2/api/schema/openapi.yaml
 ---
 apiVersion: backstage.io/v1alpha1
 kind: Resource

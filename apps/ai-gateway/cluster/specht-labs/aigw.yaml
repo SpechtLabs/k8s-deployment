@@ -57,6 +57,21 @@ auth:
       nameClaim: email
       groupsClaim: groups                # extraClaims in the tailnet policy (SpechtLabs/homelab)
       maxTokenAge: 2h
+    # needle's server on the NAS (SpechtLabs/homelab nas/media), which asks
+    # for playlists from prose. It has no identity provider near it, so it
+    # signs its own five-minute JWTs with a key that never leaves the NAS, and
+    # this is the public half. The gateway holds no secret for it. To revoke
+    # it, remove the key. Its user is `needle:needle-server`, with the weekly
+    # budget of everyone, and the access policy gives the group `needle` two
+    # models.
+    - name: needle
+      issuer: needle                     # the exact `iss` claim
+      audiences: ["https://aigw.k8s.specht-labs.de"]
+      userClaim: sub
+      groups: [needle]
+      maxTokenAge: 10m
+      keys:
+        - { kty: OKP, crv: Ed25519, kid: needle-nas-2027-01, alg: EdDSA, use: sig, x: "3Y624DhxONEvGA9YGNVBVAWnHkXoJHondj7L5p1E9Rc" }
   # group:admins get "aigw-admins" from the tailnet policy's grant
   # grant-tsidp-aigw-admins.
   adminGroups: [aigw-admins]
