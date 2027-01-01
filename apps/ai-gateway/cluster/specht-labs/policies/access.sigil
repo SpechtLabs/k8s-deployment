@@ -1,6 +1,6 @@
 // Who gets which models. Everybody who can sign in at tsidp is on the
 // tailnet, and gets every model. needle's server signs in with its own key
-// (issuer `needle` in aigw.yaml) and gets the two models it is built for.
+// (issuer `needle` in aigw.yaml) and gets the three models it is built for.
 policy gateway.access: GatewayAccess@1
 
 when "needle" not in user.groups {
@@ -8,5 +8,5 @@ when "needle" not in user.groups {
 }
 
 when "needle" in user.groups {
-  models(reason: playlists_from_prose, names: ["claude-sonnet-5-5", "claude-haiku-5-5"])
+  models(reason: playlists_from_prose, names: ["claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"])
 }

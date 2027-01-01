@@ -62,7 +62,7 @@ auth:
     # signs its own five-minute JWTs with a key that never leaves the NAS, and
     # this is the public half. The gateway holds no secret for it. To revoke
     # it, remove the key. Its user is `needle:needle-server`, with the weekly
-    # budget of everyone, and the access policy gives the group `needle` two
+    # budget of everyone, and the access policy gives the group `needle` three
     # models.
     - name: needle
       issuer: needle                     # the exact `iss` claim
@@ -84,8 +84,12 @@ upstreams:
     models:                              # US dollars per million tokens
       - model: claude-fable-5-2
         price: { input: 8, output: 40, cacheRead: 0.2, cacheWrite: 10, cacheWrite1h: 16 }
+      - model: claude-opus-5-6           # Anthropic keeps its requests for 30 days
+        price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, cacheWrite1h: 8 }
       - model: claude-opus-5-5
         price: { input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5, cacheWrite1h: 8 }
+      - model: claude-sonnet-5-6
+        price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 }
       - model: claude-sonnet-5-5
         price: { input: 2, output: 10, cacheRead: 0.1, cacheWrite: 2.5, cacheWrite1h: 4 }
       - model: claude-haiku-5-5
@@ -126,10 +130,18 @@ models:
     displayName: Claude Fable 5.2
     description: Anthropic's most capable model, for the hardest reasoning and long agentic work.
     metadata: { priority: 365 }
+  - name: claude-opus-5-6
+    displayName: Claude Opus 5.6
+    description: The current Opus, for hard problems and large changes across a codebase.
+    metadata: { priority: 382 }
   - name: claude-opus-5-5
     displayName: Claude Opus 5.5
     description: For hard problems and large changes across a codebase.
     metadata: { priority: 380 }
+  - name: claude-sonnet-5-6
+    displayName: Claude Sonnet 5.6
+    description: The current Sonnet. Fast and capable, for coding and agents.
+    metadata: { priority: 377 }
   - name: claude-sonnet-5-5
     displayName: Claude Sonnet 5.5
     description: Fast and capable. The everyday model for coding and agents.
