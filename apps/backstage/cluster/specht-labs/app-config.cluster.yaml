@@ -194,6 +194,15 @@ catalog:
 tailscale:
   allowedRepos:
     - SpechtLabs/homelab
+  # How often a change in the catalog becomes that pull request. A run with
+  # nothing new only reads the catalog and compares.
+  schedule:
+    frequency:
+      minutes: 5
+    timeout:
+      minutes: 4
+    initialDelay:
+      minutes: 3
 
 # Where Backstage may write a Cilium policy's rendered manifests: the
 # specht-labs policy keeps a pull request open here
