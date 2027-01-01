@@ -94,7 +94,12 @@ spendAlerts:                             # everyone together
   - { every: month, warnAt: 150, alertAt: 250 }
 
 secrets: { mode: flag }
-telemetry: { content: none }
+# Every prompt and every answer goes into the traces in plain text, as
+# OpenTelemetry GenAI span attributes, and from Alloy on to Grafana Cloud
+# Agent Observability (apps/grafana-k8s-monitoring, destination
+# grafana-cloud-agent-observability) and to Tempo on this cluster. Everybody
+# who uses this gateway has to know that.
+telemetry: { content: full }
 
 policies: /etc/aigw-policies
 
