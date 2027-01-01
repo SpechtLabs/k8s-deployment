@@ -29,6 +29,7 @@ backend:
           - /open-telemetry/opentelemetry-proto/
           - /prometheus/prometheus/
           - /SpechtLabs/tka/
+          - /SpechtLabs/ai-gateway/
 
 # Sign in by redirecting the page instead of opening a popup. iOS Safari
 # blocks the popup (the Sign In button did nothing on a phone).

@@ -1,0 +1,156 @@
+# Hand-written: the inference endpoints of the AI gateway that this deployment
+# serves. The bodies are the providers' own formats, so each operation points
+# at its reference instead of repeating a schema.
+# Source: https://aigw.specht-labs.de/reference/api.html (v0.1.0)
+openapi: 3.0.3
+info:
+  title: AI gateway inference
+  version: v0.1.0
+  description: >-
+    Claude models in three request formats. Every request needs a tsidp ID
+    token as the bearer token (`aigw token` prints one), except
+    /.well-known/ai-gateway. The answer carries X-Aigw-Request-Id, and
+    X-Aigw-Budget with what is left of the caller's budget.
+servers:
+  - url: https://aigw.k8s.specht-labs.de
+    description: Tailnet only (svc:aigw)
+security:
+  - token: []
+paths:
+  /v1/messages:
+    post:
+      summary: Anthropic Messages
+      description: >-
+        Forwarded to Anthropic byte for byte. `stream: true` answers with
+        server-sent events.
+      externalDocs: {url: https://platform.claude.com/docs/en/api/messages}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ProviderBody'}}
+      responses:
+        '200': {$ref: '#/components/responses/Answer'}
+        '401': {$ref: '#/components/responses/Refused'}
+        '403': {$ref: '#/components/responses/Refused'}
+        '429': {$ref: '#/components/responses/Refused'}
+  /v1/messages/count_tokens:
+    post:
+      summary: Anthropic token counting
+      externalDocs: {url: https://platform.claude.com/docs/en/api/messages-count-tokens}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ProviderBody'}}
+      responses:
+        '200':
+          description: The number of input tokens
+          content:
+            application/json: {schema: {type: object}}
+        '401': {$ref: '#/components/responses/Refused'}
+  /v1/responses:
+    post:
+      summary: OpenAI Responses
+      description: Translated to Anthropic Messages on the way in and back on the way out.
+      externalDocs: {url: https://platform.openai.com/docs/api-reference/responses}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ProviderBody'}}
+      responses:
+        '200': {$ref: '#/components/responses/Answer'}
+        '401': {$ref: '#/components/responses/Refused'}
+        '403': {$ref: '#/components/responses/Refused'}
+        '429': {$ref: '#/components/responses/Refused'}
+  /v1/responses/compact:
+    post:
+      summary: OpenAI compaction
+      externalDocs: {url: https://platform.openai.com/docs/api-reference/responses}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ProviderBody'}}
+      responses:
+        '200': {$ref: '#/components/responses/Answer'}
+        '401': {$ref: '#/components/responses/Refused'}
+  /v1/chat/completions:
+    post:
+      summary: OpenAI Chat Completions
+      description: Translated to Anthropic Messages on the way in and back on the way out.
+      externalDocs: {url: https://platform.openai.com/docs/api-reference/chat}
+      requestBody:
+        required: true
+        content:
+          application/json: {schema: {$ref: '#/components/schemas/ProviderBody'}}
+      responses:
+        '200': {$ref: '#/components/responses/Answer'}
+        '401': {$ref: '#/components/responses/Refused'}
+        '403': {$ref: '#/components/responses/Refused'}
+        '429': {$ref: '#/components/responses/Refused'}
+  /v1/models:
+    get:
+      summary: The models the caller may use
+      description: >-
+        In the shape the caller reads: Anthropic's, OpenAI's, or with
+        `client_version` the catalog of Codex.
+      parameters:
+        - {name: client_version, in: query, schema: {type: string}, description: The version of Codex that asks}
+      responses:
+        '200':
+          description: The list of models
+          content:
+            application/json: {schema: {type: object}}
+        '401': {$ref: '#/components/responses/Refused'}
+  /.well-known/ai-gateway:
+    get:
+      summary: The gateway's address and how to sign in
+      description: Needs no token, and names no model.
+      security: []
+      responses:
+        '200':
+          description: The address, the issuer, the client ID and the scopes
+          content:
+            application/json: {schema: {type: object}}
+components:
+  securitySchemes:
+    token:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: A tsidp ID token for the gateway's client. Anthropic's tools may send it as X-Api-Key instead.
+  schemas:
+    ProviderBody:
+      type: object
+      description: A request in the provider's own format. `model` names one of the gateway's models.
+      required: [model]
+      properties:
+        model: {type: string, example: claude-sonnet-5-5}
+      additionalProperties: true
+    Problem:
+      type: object
+      description: >-
+        An error in the format of the endpoint, with the gateway's own code
+        next to the provider's fields.
+      additionalProperties: true
+  responses:
+    Answer:
+      description: The answer in the format of the request, or a stream of server-sent events
+      headers:
+        X-Aigw-Request-Id:
+          schema: {type: string}
+          description: Names the request for `aigw usage explain`
+        X-Aigw-Budget:
+          schema: {type: string}
+          description: What is left of the caller's tightest budget, and when it resets
+      content:
+        application/json: {schema: {type: object}}
+        text/event-stream: {schema: {type: string}}
+    Refused:
+      description: >-
+        The gateway refused the request: no or a wrong token (401), no rule
+        grants the model (403), or the budget is used up (429). X-Aigw-Error
+        has the code.
+      headers:
+        X-Aigw-Error:
+          schema: {type: string}
+      content:
+        application/json: {schema: {$ref: '#/components/schemas/Problem'}}
